@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import type { LiveryStyle } from '../types/game';
 
 /**
- * Generates a crisp 512x512 planar top-down livery texture for JDM car bodies.
- * UV convention on car chassis: u = across width (0 = left, 1 = right), v = rear-to-front (0 = tail, 1 = nose).
- * Falls back cleanly to a 1x1 DataTexture when running in headless Node/Vitest environments.
+ * Generates a high-resolution 1024x1024 automotive paint & livery texture
+ * mapped smoothly over the lofted JDM car body.
+ * UV convention: u = 0 (car left +X) -> 1 (car right -X), v = 0 (tail) -> 1 (nose).
  */
 export function createLiveryTexture(
   bodyColor: string,
@@ -24,95 +24,106 @@ export function createLiveryTexture(
     return tex;
   }
 
+  const S = 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = S;
+  canvas.height = S;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return new THREE.CanvasTexture(canvas);
   }
 
-  // Base body paint
   ctx.fillStyle = bodyColor;
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, S, S);
 
-  // Determine contrasting stripe accent based on body brightness
+  // Subtle automotive panel-line seam accents (hood shutline & door creases)
   const c = new THREE.Color(bodyColor);
   const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
-  const contrastDark = lum > 0.52 ? '#111827' : '#f8fafc';
-  const accentCrimson = '#e11d48';
+  const contrastDark = lum > 0.48 ? '#15181e' : '#f4f4f0';
+  const racingRed = '#d9232e';
+
+  ctx.strokeStyle = lum > 0.35 ? 'rgba(12,15,20,0.16)' : 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 3;
+  // Hood shutlines
+  ctx.beginPath();
+  ctx.moveTo(255, 110);
+  ctx.lineTo(240, 390);
+  ctx.moveTo(769, 110);
+  ctx.lineTo(784, 390);
+  ctx.stroke();
 
   if (livery === 'stripes') {
-    // Classic twin center racing stripes + thin outer pinstripes
     ctx.fillStyle = contrastDark;
-    ctx.fillRect(216, 0, 32, 512);
-    ctx.fillRect(264, 0, 32, 512);
-    ctx.fillStyle = accentCrimson;
-    ctx.fillRect(204, 0, 6, 512);
-    ctx.fillRect(302, 0, 6, 512);
+    ctx.fillRect(436, 0, 62, S);
+    ctx.fillRect(526, 0, 62, S);
+    ctx.fillStyle = racingRed;
+    ctx.fillRect(416, 0, 10, S);
+    ctx.fillRect(598, 0, 10, S);
   } else if (livery === 'panda') {
-    // Iconic 80s Japanese panda two-tone hood & dark beltline accents
-    ctx.fillStyle = '#111827';
-    // Dark lower side belt bands along outer UV edges
-    ctx.fillRect(0, 0, 62, 512);
-    ctx.fillRect(450, 0, 62, 512);
-    // Sleek dark carbon hood insert on front portion
-    ctx.fillRect(108, 30, 296, 168);
-    // Crisp pinstripe separator
-    ctx.fillStyle = accentCrimson;
-    ctx.fillRect(62, 0, 6, 512);
-    ctx.fillRect(444, 0, 6, 512);
+    // Classic Japanese two-tone lower beltline + carbon hood insert
+    ctx.fillStyle = '#181b21';
+    ctx.fillRect(0, 0, 148, S);
+    ctx.fillRect(S - 148, 0, 148, S);
+    // Carbon hood panel
+    ctx.fillRect(245, 75, 534, 305);
+    // Crisp lower trim accent stripe
+    ctx.fillStyle = '#333842';
+    ctx.fillRect(148, 0, 14, S);
+    ctx.fillRect(S - 162, 0, 14, S);
+    ctx.fillStyle = racingRed;
+    ctx.fillRect(162, 0, 8, S);
+    ctx.fillRect(S - 170, 0, 8, S);
   } else if (livery === 'kanjo') {
-    // Japanese street-circuit diagonal speed slashes + bold racing number roundel on hood
+    // Authentic Japanese club-racer diagonal speed band & racing number door/hood plate
     ctx.fillStyle = contrastDark;
     ctx.beginPath();
-    ctx.moveTo(0, 420);
-    ctx.lineTo(512, 260);
-    ctx.lineTo(512, 315);
-    ctx.lineTo(0, 475);
+    ctx.moveTo(0, 740);
+    ctx.lineTo(S, 480);
+    ctx.lineTo(S, 575);
+    ctx.lineTo(0, 835);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = accentCrimson;
+    ctx.fillStyle = racingRed;
     ctx.beginPath();
-    ctx.moveTo(0, 480);
-    ctx.lineTo(512, 320);
-    ctx.lineTo(512, 344);
-    ctx.lineTo(0, 504);
+    ctx.moveTo(0, 848);
+    ctx.lineTo(S, 588);
+    ctx.lineTo(S, 628);
+    ctx.lineTo(0, 888);
     ctx.closePath();
     ctx.fill();
 
-    // Hood number box
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(198, 72, 116, 84);
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(198, 72, 116, 84);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 54px system-ui, sans-serif';
+    // Motorsport hood number plate
+    ctx.fillStyle = '#fafaf8';
+    ctx.fillRect(408, 148, 208, 152);
+    ctx.strokeStyle = '#15181e';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(408, 148, 208, 152);
+    ctx.fillStyle = '#15181e';
+    ctx.font = '800 104px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(numberPlate, 256, 116);
+    ctx.fillText(numberPlate, 512, 228);
   } else if (livery === 'sunset') {
-    // Geometric Japanese midnight-sunset chevron bands (original stylized graphic)
-    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    // Sleek warm motorsport gradient sweep across rear haunches
+    const grad = ctx.createLinearGradient(0, 260, 0, S);
     grad.addColorStop(0, bodyColor);
-    grad.addColorStop(0.55, bodyColor);
-    grad.addColorStop(0.78, '#f97316');
-    grad.addColorStop(1, '#e11d48');
+    grad.addColorStop(0.42, bodyColor);
+    grad.addColorStop(0.76, '#ea580c');
+    grad.addColorStop(1, '#b91c1c');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillRect(0, 260, S, S - 260);
 
-    ctx.fillStyle = '#111827';
-    for (let k = 0; k < 3; k++) {
-      const y0 = 265 + k * 42;
+    ctx.fillStyle = 'rgba(20, 22, 28, 0.85)';
+    for (let k = 0; k < 2; k++) {
+      const y0 = 590 + k * 76;
       ctx.beginPath();
-      ctx.moveTo(0, y0 + 26);
-      ctx.lineTo(256, y0);
-      ctx.lineTo(512, y0 + 26);
-      ctx.lineTo(512, y0 + 40);
-      ctx.lineTo(256, y0 + 14);
-      ctx.lineTo(0, y0 + 40);
+      ctx.moveTo(0, y0 + 52);
+      ctx.lineTo(512, y0);
+      ctx.lineTo(S, y0 + 52);
+      ctx.lineTo(S, y0 + 76);
+      ctx.lineTo(512, y0 + 24);
+      ctx.lineTo(0, y0 + 76);
       ctx.closePath();
       ctx.fill();
     }
@@ -120,14 +131,11 @@ export function createLiveryTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
 
-/**
- * Generates a soft radial glow texture for ground underglow & blob shadows.
- */
 export function createRadialGlowTexture(
   innerRgba: string,
   outerRgba: string,
@@ -139,9 +147,9 @@ export function createRadialGlowTexture(
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  const grad = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+  const grad = ctx.createRadialGradient(64, 64, 12, 64, 64, 62);
   grad.addColorStop(0, innerRgba);
-  grad.addColorStop(0.55, innerRgba);
+  grad.addColorStop(0.5, innerRgba);
   grad.addColorStop(1, outerRgba);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);

@@ -21,7 +21,14 @@ export interface PersistedData {
   customizations: Partial<Record<CarModelId, CarCustomization>>;
 }
 
-const VALID_MAPS: ReadonlySet<string> = new Set(['touge', 'wangan', 'ebisu', 'dockyard']);
+const VALID_MAPS: ReadonlySet<string> = new Set([
+  'sakura-touge',
+  'hakone-autumn',
+  'shonan-coast',
+  'suzuka-gp',
+  'wangan-bay',
+  'yokohama-port',
+]);
 const VALID_CARS: ReadonlySet<string> = new Set(['hachi-k', 'kuro-r', 'shiro-s', 'raiden-g']);
 const VALID_FINISHES: ReadonlySet<string> = new Set(['gloss', 'metallic', 'matte']);
 const VALID_LIVERIES: ReadonlySet<string> = new Set(['solid', 'stripes', 'panda', 'kanjo', 'sunset']);
@@ -88,7 +95,7 @@ function sanitizeCustomization(
 function createEmptyData(): PersistedData {
   return {
     version: 1,
-    selectedMapId: 'touge',
+    selectedMapId: 'sakura-touge',
     selectedCarId: 'hachi-k',
     records: {},
     ghosts: {},

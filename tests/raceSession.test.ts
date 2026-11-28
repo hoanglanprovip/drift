@@ -26,7 +26,7 @@ const GAS_INPUT: InputState = {
 
 describe('raceSession and empirical map calibration', () => {
   it('clamps tab-switch dt spikes (2.5s) to <= 0.05s and resets cleanly on restart', () => {
-    const mapDef = getMapDefinition('ebisu');
+    const mapDef = getMapDefinition('suzuka-gp');
     const track = buildTrackSpline(mapDef.controlPoints, 600);
     const custom = createDefaultCustomization('hachi-k');
 
@@ -73,7 +73,7 @@ describe('raceSession and empirical map calibration', () => {
     session.dispose();
   });
 
-  it('completes all 4 Japanese maps cleanly in autonomous drift+boost runs with calibrated S/A/B medal targets', () => {
+  it('completes all 6 Japanese maps cleanly in autonomous drift+boost runs with calibrated S/A/B medal targets', () => {
     for (const mapDef of MAP_DEFINITIONS) {
       const sim = simulateAutonomousRun(mapDef.id);
       expect(sim.lapTimesMs).toHaveLength(mapDef.laps);
@@ -95,7 +95,7 @@ describe('raceSession and empirical map calibration', () => {
   });
 
   it('starts countdown at 3 (never 4), silences audio on restart, aligns car bank roll with road, and prevents bogus reverse-start split deltas', () => {
-    const mapDef = getMapDefinition('wangan');
+    const mapDef = getMapDefinition('wangan-bay');
     const track = buildTrackSpline(mapDef.controlPoints, 600);
     const custom = createDefaultCustomization('raiden-g');
     const stopDriving = vi.fn();

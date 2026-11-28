@@ -49,7 +49,7 @@ describe('garageView slider/color live-drag stability', () => {
 
     // 1. Visual tab: ride height slider & color picker must update with rerenderUi: false, rebuildCar: true
     renderGarageView(fakeContainer, {
-      mapDef: getMapDefinition('touge'),
+      mapDef: getMapDefinition('sakura-touge'),
       selectedCarId: 'hachi-k',
       customization: createDefaultCustomization('hachi-k'),
       activeTab: 'visual',
@@ -75,7 +75,7 @@ describe('garageView slider/color live-drag stability', () => {
 
     // 2. Tuning tab: handling sliders must update with rebuildCar: false, rerenderUi: false
     renderGarageView(fakeContainer, {
-      mapDef: getMapDefinition('touge'),
+      mapDef: getMapDefinition('sakura-touge'),
       selectedCarId: 'hachi-k',
       customization: createDefaultCustomization('hachi-k'),
       activeTab: 'tuning',

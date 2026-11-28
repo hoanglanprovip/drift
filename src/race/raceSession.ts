@@ -48,6 +48,7 @@ export interface RaceSessionOptions {
   customization: CarCustomization;
   pbGhostFrames: GhostFrame[] | null;
   pbCarId?: CarModelId;
+  envMap?: THREE.Texture | null;
   sound?: SoundEngine;
   headless?: boolean;
   onFinish?: (result: RaceFinishResult) => void;
@@ -66,6 +67,7 @@ export class RaceSessionController {
   private readonly headless: boolean;
 
   readonly scene: THREE.Scene | null = null;
+  private sunLight: THREE.DirectionalLight | null = null;
   private trackScene: BuiltTrackScene | null = null;
   private playerCar: BuiltJdmCar | null = null;
   private ghostCar: BuiltJdmCar | null = null;
@@ -102,18 +104,37 @@ export class RaceSessionController {
 
     if (!this.headless) {
       this.scene = new THREE.Scene();
+      if (opts.envMap) {
+        this.scene.environment = opts.envMap;
+      }
       this.scene.fog = new THREE.Fog(opts.mapDef.fogColor, opts.mapDef.fogNear, opts.mapDef.fogFar);
 
-      const hemi = new THREE.HemisphereLight(opts.mapDef.ambientColor, '#0d1322', 1.15);
-      const sun = new THREE.DirectionalLight(opts.mapDef.sunColor, 1.35);
-      sun.position.set(120, 180, 90);
-      this.scene.add(hemi, sun);
+      // Bright soft natural hemisphere + directional sunlight with car-following soft shadows
+      const hemi = new THREE.HemisphereLight(
+        opts.mapDef.hemiSkyColor,
+        opts.mapDef.hemiGroundColor,
+        1.15,
+      );
+      const sun = new THREE.DirectionalLight(opts.mapDef.sunColor, opts.mapDef.sunIntensity);
+      sun.position.set(opts.mapDef.sunPos[0], opts.mapDef.sunPos[1], opts.mapDef.sunPos[2]);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.near = 10;
+      sun.shadow.camera.far = 360;
+      const d = 28;
+      sun.shadow.camera.left = -d;
+      sun.shadow.camera.right = d;
+      sun.shadow.camera.top = d;
+      sun.shadow.camera.bottom = -d;
+      sun.shadow.bias = -0.0005;
+      this.sunLight = sun;
+      this.scene.add(hemi, sun, sun.target);
 
       this.trackScene = buildTrackScene(opts.mapDef, opts.track);
       this.scene.add(this.trackScene.group);
 
       this.playerCar = buildJdmCar(opts.carId, opts.customization, {
-        headlightBeam: opts.mapDef.theme !== 'ebisu',
+        headlightBeam: opts.mapDef.nightLights,
       });
       this.playerCar.root.rotation.order = 'YXZ';
       this.scene.add(this.playerCar.root);
@@ -162,7 +183,7 @@ export class RaceSessionController {
     this.bannerTimer = 0;
     this.lastGhostPos = null;
 
-    this.syncCarMeshes(0);
+    this.syncCarMeshes();
   }
 
   setPaused(paused: boolean): void {
@@ -230,30 +251,31 @@ export class RaceSessionController {
         this.phase = 'racing';
         this.countdownTimer = 0;
         this.sound?.playCountdownBeep(true);
-        this.showBanner('XUẤT PHÁT! [Nhấp W để Phun]', 'green', 0.9);
+        this.showBanner('XUẤT PHÁT · NHẤP W PHUN', 'green', 0.9);
       }
 
-      this.syncCarMeshes(clampedDt);
+      this.syncCarMeshes();
       if (camera) this.cameraRig.update(camera, this.physicsState, clampedDt);
       return;
     }
 
     if (this.phase === 'finished') {
       this.sound?.stopDriving();
-      // Gently coast after crossing finish line
       this.physicsState.speed = Math.max(0, this.physicsState.speed - 25 * clampedDt);
-      this.syncCarMeshes(clampedDt);
+      this.physicsState.nitroRemaining = 0;
+      this.physicsState.miniTurboRemaining = 0;
+      this.physicsState.startBoostRemaining = 0;
+      this.syncCarMeshes();
       if (camera) this.cameraRig.update(camera, this.physicsState, clampedDt);
       return;
     }
 
-    // Active racing fixed-timestep accumulator
     this.accumulator += clampedDt;
     let firstSubstep = true;
     const projectFn = (x: number, z: number, hintIdx: number) =>
       projectToTrack(this.track, x, z, hintIdx);
 
-    let lastEvents: PhysicsEvents = {
+    const lastEvents: PhysicsEvents = {
       wallHitSeverity: 'none',
       wallHitPoint: null,
       triggeredBoost: 'none',
@@ -274,7 +296,6 @@ export class RaceSessionController {
           };
       firstSubstep = false;
 
-      // ZingSpeed Start Boost check within first 0.35s after GO!
       if (
         !this.startBoostTried &&
         this.raceTimeSec <= 0.35 &&
@@ -282,7 +303,7 @@ export class RaceSessionController {
       ) {
         this.startBoostTried = true;
         if (tryTriggerStartBoost(this.physicsState, this.raceTimeSec)) {
-          this.showBanner('★ PERFECT START!', 'cyan', 1.1);
+          this.showBanner('PERFECT START', 'cyan', 1.1);
           lastEvents.triggeredBoost = 'start';
         }
       }
@@ -297,17 +318,16 @@ export class RaceSessionController {
 
       if (ev.triggeredBoost !== 'none') {
         lastEvents.triggeredBoost = ev.triggeredBoost;
-        if (ev.triggeredBoost === 'cww') this.showBanner('★ CWW MAX BOOST!', 'magenta', 1.45);
-        else if (ev.triggeredBoost === 'cw') this.showBanner('⚡ CW BOOST!', 'cyan', 1.2);
-        else if (ev.triggeredBoost === 'n2o') this.showBanner('🔥 ĐẠI PHUN N2O!', 'cyan', 1.1);
-        else if (ev.triggeredBoost === 'mini') this.showBanner('⚡ TIỂU PHUN!', 'amber', 0.75);
+        if (ev.triggeredBoost === 'cww') this.showBanner('CWW MAX OVERDRIVE', 'magenta', 1.45);
+        else if (ev.triggeredBoost === 'cw') this.showBanner('CW BOOST', 'cyan', 1.2);
+        else if (ev.triggeredBoost === 'n2o') this.showBanner('N2O BOOST', 'cyan', 1.1);
+        else if (ev.triggeredBoost === 'mini') this.showBanner('MINI-TURBO', 'amber', 0.75);
       }
       if (ev.wallHitSeverity !== 'none') {
         lastEvents.wallHitSeverity = ev.wallHitSeverity;
         lastEvents.wallHitPoint = ev.wallHitPoint;
       }
 
-      // Track progress & anti-cheat lap detection
       const s = this.track.samples[this.physicsState.splineIndex].s;
       const raceTimeMs = Math.round(this.raceTimeSec * 1000);
       const lapRes = updateLapTracker(this.lapTracker, s, raceTimeMs);
@@ -343,9 +363,7 @@ export class RaceSessionController {
         this.sound?.playLapChime(false);
         const isFinal = this.lapTracker.currentLap === this.lapTracker.totalLaps;
         this.showBanner(
-          isFinal
-            ? '🏁 VÒNG CUỐI (FINAL LAP)!'
-            : `VÒNG ${this.lapTracker.currentLap}/${this.lapTracker.totalLaps}`,
+          isFinal ? 'FINAL LAP' : `LAP ${this.lapTracker.currentLap} / ${this.lapTracker.totalLaps}`,
           isFinal ? 'magenta' : 'green',
           1.4,
         );
@@ -354,12 +372,11 @@ export class RaceSessionController {
 
     this.vfx?.update(this.physicsState, lastEvents, clampedDt);
     this.sound?.updateDriving(this.physicsState, lastEvents, this.phase === 'racing');
-    this.syncCarMeshes(clampedDt);
+    this.syncCarMeshes();
     if (camera) this.cameraRig.update(camera, this.physicsState, clampedDt);
   }
 
-  private syncCarMeshes(dt: number): void {
-    void dt;
+  private syncCarMeshes(): void {
     const st = this.physicsState;
     const sample = this.track.samples[st.splineIndex];
 
@@ -377,6 +394,20 @@ export class RaceSessionController {
         boostTier: getActiveBoostTier(st),
         timeSec: this.visualTimeSec,
       });
+    }
+
+    // Keep tight directional sunlight shadow frustum centered smoothly around player car
+    if (this.sunLight) {
+      const [sx, sy, sz] = this.mapDef.sunPos;
+      const len = Math.hypot(sx, sy, sz) || 1;
+      const dist = 120;
+      this.sunLight.position.set(
+        st.x + (sx / len) * dist,
+        st.y + (sy / len) * dist,
+        st.z + (sz / len) * dist,
+      );
+      this.sunLight.target.position.set(st.x, st.y, st.z);
+      this.sunLight.target.updateMatrixWorld();
     }
 
     if (this.pbGhostFrames && this.pbGhostFrames.length > 1 && this.phase === 'racing') {
@@ -445,10 +476,6 @@ export class RaceSessionController {
   }
 }
 
-/**
- * Pure-TS autonomous drift+boost bot runner used by unit tests to prove all 4 maps
- * are cleanly drivable and verify empirical S/A/B medal calibration.
- */
 export function simulateAutonomousRun(mapId: MapId): {
   totalTimeMs: number;
   lapTimesMs: number[];
@@ -470,7 +497,7 @@ export function simulateAutonomousRun(mapId: MapId): {
 
   let raceTimeSec = 0;
   let maxKmh = 0;
-  const maxSteps = 60 * 180; // 3-minute safety ceiling
+  const maxSteps = 60 * 180;
   const n = track.samples.length;
 
   tryTriggerStartBoost(state, 0.05);
@@ -478,15 +505,14 @@ export function simulateAutonomousRun(mapId: MapId): {
   for (let step = 0; step < maxSteps; step++) {
     raceTimeSec += FIXED_DT;
 
-    // Look ahead 14 samples along spline for smooth apex carving
-    const lookIdx = (state.splineIndex + 14) % n;
+    const lookIdx = (state.splineIndex + 12) % n;
     const look = track.samples[lookIdx];
     const desiredAngle = Math.atan2(look.x - state.x, look.z - state.z);
     const angleErr = wrapAngle(desiredAngle - state.moveAngle);
 
     let steer: -1 | 0 | 1 = 0;
-    if (angleErr > 0.07) steer = -1; // Left (+angle)
-    else if (angleErr < -0.07) steer = 1; // Right (-angle)
+    if (angleErr > 0.07) steer = -1;
+    else if (angleErr < -0.07) steer = 1;
 
     const sharpCorner = Math.abs(angleErr) > 0.16 || Math.abs(look.curvature) > 0.006;
     const drift = sharpCorner && steer !== 0 && state.speed >= 26;

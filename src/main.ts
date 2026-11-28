@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SoundEngine } from './audio/soundEngine';
 import { buildJdmCar, type BuiltJdmCar } from './cars/carBuilder';
 import { createDefaultCustomization, getCarSpec } from './cars/carCatalog';
@@ -8,6 +9,7 @@ import { GameStorage } from './storage/storage';
 import './styles/main.css';
 import { MAP_DEFINITIONS, computeMedal, getMapDefinition } from './tracks/maps';
 import { buildTrackSpline, type SplineTrackData } from './tracks/splineTrack';
+import { buildTrackScene, type BuiltTrackScene } from './tracks/trackSceneBuilder';
 import type { CarCustomization, CarModelId, InputState, MapId } from './types/game';
 import { renderGarageView } from './ui/garageView';
 import { renderMapSelectView } from './ui/mapSelectView';
@@ -21,6 +23,7 @@ class JdmDriftRushApp {
   private readonly uiRoot: HTMLElement;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly envMap: THREE.Texture;
   private readonly storage = new GameStorage();
   private readonly sound = new SoundEngine();
   private readonly garageOrbit = new GarageOrbitRig();
@@ -28,11 +31,17 @@ class JdmDriftRushApp {
 
   private readonly tracks: Record<MapId, SplineTrackData>;
 
-  // Stylized 3D Garage Scene (also doubles as atmospheric backdrop on Map Select)
+  // Bright Japanese Architectural Daylight Showroom Garage
   private readonly garageScene = new THREE.Scene();
   private garageCar: BuiltJdmCar | null = null;
-  private garageTurntableRing: THREE.Mesh | null = null;
   private garageTime = 0;
+
+  // Live 3D Aerial Showcase Backdrop for Map Select
+  private readonly previewScene = new THREE.Scene();
+  private previewTrackScene: BuiltTrackScene | null = null;
+  private previewMapId: MapId | null = null;
+  private previewLights: THREE.Object3D[] = [];
+  private previewFlyTime = 0;
 
   private raceSession: RaceSessionController | null = null;
   private screen: AppScreen = 'map-select';
@@ -40,7 +49,6 @@ class JdmDriftRushApp {
   private selectedCarId: CarModelId;
   private garageTab: 'visual' | 'tuning' = 'visual';
 
-  // Keyboard state & rising-edge latches
   private readonly heldKeys = new Set<string>();
   private throttlePressedLatch = false;
   private nitroPressedLatch = false;
@@ -57,15 +65,22 @@ class JdmDriftRushApp {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.shadowMap.enabled = false;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 1.06;
 
-    this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 1200);
+    // Generate soft studio PBR reflection environment (gives realistic clearcoat highlights on cars!)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const roomEnv = new RoomEnvironment();
+    this.envMap = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
+    pmrem.dispose();
 
-    // Pre-build all 4 spline tracks once for fast Map Select SVG previews & instant race launch
+    this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 1400);
+
     this.tracks = {} as Record<MapId, SplineTrackData>;
     for (const def of MAP_DEFINITIONS) {
       this.tracks[def.id] = buildTrackSpline(def.controlPoints, 600);
@@ -75,67 +90,79 @@ class JdmDriftRushApp {
     this.selectedMapId = persisted.selectedMapId;
     this.selectedCarId = persisted.selectedCarId;
 
-    this.buildGarageEnvironment();
-    this.rebuildGarageCar();
+    this.buildDaylightStudioGarage();
     this.setupEvents();
 
     this.showMapSelect();
     requestAnimationFrame(this.tick);
   }
 
-  private buildGarageEnvironment(): void {
-    this.garageScene.background = new THREE.Color('#070b16');
-    this.garageScene.fog = new THREE.Fog('#070b16', 14, 42);
+  private buildDaylightStudioGarage(): void {
+    // Bright, crisp Japanese architectural photo studio (Gran Turismo Scapes aesthetic)
+    this.garageScene.background = new THREE.Color('#eae8e1');
+    this.garageScene.fog = new THREE.Fog('#eae8e1', 16, 46);
+    this.garageScene.environment = this.envMap;
 
-    const hemi = new THREE.HemisphereLight('#8cb8ff', '#141926', 1.15);
-    const keyLight = new THREE.DirectionalLight('#ffffff', 1.55);
-    keyLight.position.set(6, 10, 7);
-    const rimCyan = new THREE.PointLight('#00e5ff', 38, 22);
-    rimCyan.position.set(-5.5, 3.2, -5.5);
-    const rimCrimson = new THREE.PointLight('#ff2e63', 28, 20);
-    rimCrimson.position.set(5.5, 2.8, -4.5);
-    this.garageScene.add(hemi, keyLight, rimCyan, rimCrimson);
+    const hemi = new THREE.HemisphereLight('#ffffff', '#c8c4b8', 1.35);
+    const keySun = new THREE.DirectionalLight('#fffaf2', 2.0);
+    keySun.position.set(7, 13, 8);
+    keySun.castShadow = true;
+    keySun.shadow.mapSize.set(1024, 1024);
+    keySun.shadow.camera.near = 2;
+    keySun.shadow.camera.far = 30;
+    const d = 6;
+    keySun.shadow.camera.left = -d;
+    keySun.shadow.camera.right = d;
+    keySun.shadow.camera.top = d;
+    keySun.shadow.camera.bottom = -d;
+    keySun.shadow.bias = -0.0005;
 
-    // Garage floor & subtle neon grid
+    const fillLight = new THREE.DirectionalLight('#dceeff', 0.9);
+    fillLight.position.set(-8, 6, -5);
+    this.garageScene.add(hemi, keySun, fillLight);
+
+    // Smooth polished architectural concrete studio floor
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(28, 48),
+      new THREE.CircleGeometry(36, 64),
       new THREE.MeshStandardMaterial({
-        color: '#0d1323',
-        roughness: 0.35,
-        metalness: 0.45,
+        color: '#dfddd6',
+        roughness: 0.42,
+        metalness: 0.08,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
     this.garageScene.add(floor);
 
-    const grid = new THREE.GridHelper(32, 32, '#1e3a5f', '#132038');
-    grid.position.y = 0.01;
-    this.garageScene.add(grid);
-
-    // Turntable pedestal & glowing outer neon ring
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.45, 3.65, 0.14, 48),
-      new THREE.MeshStandardMaterial({ color: '#141c2f', roughness: 0.28, metalness: 0.6 }),
+    // Subtle circular brushed-steel showroom turntable seam
+    const turntable = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.45, 3.52, 0.06, 64),
+      new THREE.MeshStandardMaterial({
+        color: '#ecebe6',
+        roughness: 0.25,
+        metalness: 0.12,
+      }),
     );
-    pedestal.position.y = -0.07;
-    this.garageScene.add(pedestal);
+    turntable.position.y = -0.03;
+    turntable.receiveShadow = true;
+    this.garageScene.add(turntable);
 
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(3.38, 3.54, 64),
-      new THREE.MeshBasicMaterial({ color: '#00e5ff', side: THREE.DoubleSide }),
+    const seamRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.44, 3.5, 64),
+      new THREE.MeshBasicMaterial({ color: '#d9232e', side: THREE.DoubleSide }),
     );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.015;
-    this.garageTurntableRing = ring;
-    this.garageScene.add(ring);
+    seamRing.rotation.x = -Math.PI / 2;
+    seamRing.position.y = 0.004;
+    this.garageScene.add(seamRing);
 
-    // Overhead Japanese garage light bars
-    const barGeo = new THREE.BoxGeometry(5.5, 0.1, 0.22);
-    const barMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe' });
-    for (const z of [-2.4, 0, 2.4]) {
-      const bar = new THREE.Mesh(barGeo, barMat);
-      bar.position.set(0, 4.8, z);
-      this.garageScene.add(bar);
+    // Overhead softbox studio light panels
+    const panelGeo = new THREE.PlaneGeometry(5.6, 1.1);
+    const panelMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide });
+    for (const z of [-2.2, 0, 2.2]) {
+      const panel = new THREE.Mesh(panelGeo, panelMat);
+      panel.rotation.x = Math.PI / 2;
+      panel.position.set(0, 5.2, z);
+      this.garageScene.add(panel);
     }
   }
 
@@ -148,6 +175,44 @@ class JdmDriftRushApp {
     const custom = this.storage.getCustomization(this.selectedCarId);
     this.garageCar = buildJdmCar(this.selectedCarId, custom, { headlightBeam: false });
     this.garageScene.add(this.garageCar.root);
+  }
+
+  private ensureMapPreview(mapId: MapId): void {
+    if (this.previewMapId === mapId && this.previewTrackScene) return;
+
+    if (this.previewTrackScene) {
+      this.previewScene.remove(this.previewTrackScene.group);
+      this.previewTrackScene.dispose();
+      this.previewTrackScene = null;
+    }
+    for (const l of this.previewLights) {
+      this.previewScene.remove(l);
+    }
+    this.previewLights = [];
+
+    const mapDef = getMapDefinition(mapId);
+    this.previewScene.environment = this.envMap;
+    this.previewScene.fog = new THREE.Fog(mapDef.fogColor, mapDef.fogNear, mapDef.fogFar);
+
+    const hemi = new THREE.HemisphereLight(mapDef.hemiSkyColor, mapDef.hemiGroundColor, 1.15);
+    const sun = new THREE.DirectionalLight(mapDef.sunColor, mapDef.sunIntensity);
+    sun.position.set(mapDef.sunPos[0], mapDef.sunPos[1], mapDef.sunPos[2]);
+    this.previewScene.add(hemi, sun);
+    this.previewLights.push(hemi, sun);
+
+    this.previewTrackScene = buildTrackScene(mapDef, this.tracks[mapId]);
+    this.previewScene.add(this.previewTrackScene.group);
+    this.previewMapId = mapId;
+    this.previewFlyTime = 0;
+  }
+
+  private disposeMapPreview(): void {
+    if (this.previewTrackScene) {
+      this.previewScene.remove(this.previewTrackScene.group);
+      this.previewTrackScene.dispose();
+      this.previewTrackScene = null;
+      this.previewMapId = null;
+    }
   }
 
   private setupEvents(): void {
@@ -221,7 +286,7 @@ class JdmDriftRushApp {
     this.disposeActiveRace();
     this.garageOrbit.detach();
     this.screen = 'map-select';
-    this.rebuildGarageCar();
+    this.ensureMapPreview(this.selectedMapId);
 
     renderMapSelectView(this.uiRoot, {
       selectedMapId: this.selectedMapId,
@@ -230,6 +295,7 @@ class JdmDriftRushApp {
       onSelectMap: (id) => {
         this.selectedMapId = id;
         this.storage.saveSelection(this.selectedMapId, this.selectedCarId);
+        this.ensureMapPreview(id);
         this.showMapSelect();
       },
       onContinueToGarage: (id) => {
@@ -242,6 +308,7 @@ class JdmDriftRushApp {
 
   private showGarage(): void {
     this.disposeActiveRace();
+    this.disposeMapPreview();
     this.screen = 'garage';
     this.garageOrbit.attach(this.canvas);
     this.rebuildGarageCar();
@@ -285,6 +352,7 @@ class JdmDriftRushApp {
 
   private startRace(): void {
     this.disposeActiveRace();
+    this.disposeMapPreview();
     this.garageOrbit.detach();
     this.screen = 'race';
     this.heldKeys.clear();
@@ -305,6 +373,7 @@ class JdmDriftRushApp {
       customization: custom,
       pbGhostFrames: pbGhost,
       pbCarId: prevRecord?.carId,
+      envMap: this.envMap,
       sound: this.sound,
       onFinish: (res) => this.handleRaceFinish(res),
     });
@@ -403,20 +472,40 @@ class JdmDriftRushApp {
     this.lastFrameMs = nowMs;
 
     if ((this.screen === 'race' || this.screen === 'results') && this.raceSession?.scene) {
-      const input = this.screen === 'race' ? this.consumeInputState() : {
-        throttle: false,
-        throttlePressed: false,
-        brake: false,
-        steer: 0 as const,
-        drift: false,
-        nitroPressed: false,
-        miniTurboPressed: false,
-      };
+      const input =
+        this.screen === 'race'
+          ? this.consumeInputState()
+          : {
+              throttle: false,
+              throttlePressed: false,
+              brake: false,
+              steer: 0 as const,
+              drift: false,
+              nitroPressed: false,
+              miniTurboPressed: false,
+            };
       this.raceSession.stepFrame(rawDt, input, this.camera);
       if (this.screen === 'race') {
         this.raceHud.update(this.raceSession.getTelemetry());
       }
       this.renderer.render(this.raceSession.scene, this.camera);
+    } else if (this.screen === 'map-select' && this.previewTrackScene) {
+      // Smooth low-altitude cinematic flyover glide along the selected 3D Japanese map!
+      const dt = Math.min(rawDt, 0.05);
+      this.previewFlyTime += dt;
+      const track = this.tracks[this.selectedMapId];
+      const n = track.samples.length;
+      const idx = Math.floor((this.previewFlyTime * 9) % n);
+      const lookIdx = (idx + 24) % n;
+      const s = track.samples[idx];
+      const look = track.samples[lookIdx];
+      if (Math.abs(this.camera.fov - 54) > 0.1) {
+        this.camera.fov = 54;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.position.set(s.x - s.rx * 10, s.y + 16, s.z - s.rz * 10);
+      this.camera.lookAt(look.x, look.y + 3, look.z);
+      this.renderer.render(this.previewScene, this.camera);
     } else {
       const dt = Math.min(rawDt, 0.05);
       this.garageTime += dt;
@@ -429,9 +518,6 @@ class JdmDriftRushApp {
           boostTier: 'none',
           timeSec: this.garageTime,
         });
-      }
-      if (this.garageTurntableRing) {
-        this.garageTurntableRing.rotation.z = this.garageTime * 0.2;
       }
       this.renderer.render(this.garageScene, this.camera);
     }

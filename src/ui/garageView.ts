@@ -35,9 +35,9 @@ export interface GarageViewParams {
 }
 
 const FINISH_OPTIONS: Array<{ id: PaintFinish; label: string }> = [
-  { id: 'gloss', label: 'Bóng' },
-  { id: 'metallic', label: 'Ánh kim' },
-  { id: 'matte', label: 'Nhám' },
+  { id: 'gloss', label: 'Bóng Gương' },
+  { id: 'metallic', label: 'Ánh Kim' },
+  { id: 'matte', label: 'Sơn Nhám' },
 ];
 
 const LIVERY_OPTIONS: Array<{ id: LiveryStyle; label: string }> = [
@@ -57,7 +57,7 @@ const SPOILER_OPTIONS: Array<{ id: SpoilerStyle; label: string }> = [
 
 const BODYKIT_OPTIONS: Array<{ id: BodykitStyle; label: string }> = [
   { id: 'stock', label: 'Zin' },
-  { id: 'street', label: 'Lip Thể Thao' },
+  { id: 'street', label: 'Aero Phố' },
   { id: 'widebody', label: 'Widebody' },
 ];
 
@@ -68,21 +68,21 @@ const RIM_OPTIONS: Array<{ id: RimStyle; label: string }> = [
   { id: 'turbofan', label: 'Turbofan' },
 ];
 
-const RIM_COLOR_PRESETS = ['#e2e8f0', '#1f2937', '#d4af37', '#f97316', '#38bdf8', '#ef4444'];
+const RIM_COLOR_PRESETS = ['#e2e8f0', '#1e222b', '#d4af37', '#b45309', '#475569', '#d9232e'];
 
 export function renderGarageView(container: HTMLElement, params: GarageViewParams): void {
   const { customization: c, activeTab } = params;
   const scrollPrev = container.querySelector<HTMLElement>('.garage-body')?.scrollTop ?? 0;
 
   const carCards = CAR_CATALOG.map(
-    (car) => `
+    (car, idx) => `
       <div class="car-card ${car.id === params.selectedCarId ? 'active' : ''}" data-car-id="${car.id}">
         <div class="car-card-name">
-          <span>${car.name}</span>
+          <span>0${idx + 1} ${car.name}</span>
           <span class="car-tag">#${car.numberPlate}</span>
         </div>
         <div class="car-card-sub">${car.subtitle}</div>
-        <div class="car-card-sub" style="color:var(--cyan);margin-top:4px">★ ${car.archetype}</div>
+        <div class="car-card-trait">${car.archetype}</div>
       </div>
     `,
   ).join('');
@@ -91,7 +91,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     <div>
       <div class="custom-group-title">
         <span>Màu sơn thân xe</span>
-        <input type="color" id="input-body-color" value="${c.bodyColor}" title="Chọn màu tùy ý" style="width:26px;height:18px;border:none;background:none;cursor:pointer" />
+        <input type="color" id="input-body-color" value="${c.bodyColor}" title="Chọn màu tùy ý" style="width:26px;height:18px;border:1px solid rgba(0,0,0,0.2);border-radius:3px;background:none;cursor:pointer" />
       </div>
       <div class="swatch-grid">
         ${JDM_PAINT_PRESETS.map(
@@ -153,7 +153,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     </div>
 
     <div class="slider-row">
-      <div class="custom-group-title"><span>Hạ gầm (Stance)</span><span class="mono" id="val-ride">${Math.round(c.rideHeight * 100)} mm</span></div>
+      <div class="custom-group-title"><span>Hạ gầm (Stance)</span><span class="mono" id="val-ride">${Math.round(c.rideHeight * 1000)} mm</span></div>
       <input type="range" id="slider-ride" min="0" max="0.10" step="0.01" value="${c.rideHeight}" />
     </div>
 
@@ -163,7 +163,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     </div>
 
     <div>
-      <div class="custom-group-title"><span>Đèn gầm Neon</span></div>
+      <div class="custom-group-title"><span>Đèn gầm (Underglow)</span></div>
       <div class="swatch-grid" style="grid-template-columns:repeat(8,1fr)">
         ${UNDERGLOW_PRESETS.map((u) => {
           const isActive = (u.hex ?? '') === (c.underglowColor ?? '');
@@ -189,62 +189,65 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
 
   const tuningHtml = `
     <div class="tuning-note">
-      <strong>Cân bằng Time Attack:</strong> Tất cả xe và setup đều giữ nguyên tốc độ tối đa (<strong>216 / 279 / 310 km/h CWW</strong>) và tốc độ nạp N2O để mọi kỷ lục đều công bằng tuyệt đối. Ba thanh dưới đây chỉ tinh chỉnh cảm giác tay lái theo phong cách của bạn.
+      <strong>Cân bằng Time Attack:</strong> Tất cả xe giữ chung trần tốc độ (<strong>216 / 279 / 310 km/h CWW</strong>) để kỷ lục công bằng tuyệt đối. Ba thông số bên dưới tinh chỉnh cảm giác vào cua và kéo mũi theo tay lái của bạn.
     </div>
 
     <div class="slider-row">
       <div class="custom-group-title">
         <span>Độ nhạy vào Drift</span>
-        <span class="mono" id="val-tune-sens" style="color:var(--cyan)">${fmtPct(c.tuning.driftSensitivity)}</span>
+        <span class="mono" id="val-tune-sens" style="color:var(--red)">${fmtPct(c.tuning.driftSensitivity)}</span>
       </div>
       <input type="range" id="tune-sens" min="-1" max="1" step="0.05" value="${c.tuning.driftSensitivity}" />
-      <div class="map-meta"><span>Êm tuyến tính</span><span>Vẩy đuôi cực gắt</span></div>
+      <div class="slider-scale-labels"><span>Êm tuyến tính</span><span>Vẩy đuôi gắt</span></div>
     </div>
 
     <div class="slider-row">
       <div class="custom-group-title">
         <span>Lực kéo mũi thoát cua</span>
-        <span class="mono" id="val-tune-snap" style="color:var(--cyan)">${fmtPct(c.tuning.counterSteerSnap)}</span>
+        <span class="mono" id="val-tune-snap" style="color:var(--red)">${fmtPct(c.tuning.counterSteerSnap)}</span>
       </div>
       <input type="range" id="tune-snap" min="-1" max="1" step="0.05" value="${c.tuning.counterSteerSnap}" />
-      <div class="map-meta"><span>Trả mượt dài</span><span>Giật thẳng siêu nhanh</span></div>
+      <div class="slider-scale-labels"><span>Trả mượt dài</span><span>Giật thẳng nhanh</span></div>
     </div>
 
     <div class="slider-row">
       <div class="custom-group-title">
         <span>Độ gắt góc cua Drift</span>
-        <span class="mono" id="val-tune-tight" style="color:var(--cyan)">${fmtPct(c.tuning.driftTightness)}</span>
+        <span class="mono" id="val-tune-tight" style="color:var(--red)">${fmtPct(c.tuning.driftTightness)}</span>
       </div>
       <input type="range" id="tune-tight" min="-1" max="1" step="0.05" value="${c.tuning.driftTightness}" />
-      <div class="map-meta"><span>Cua rộng giữ tốc</span><span>Cắt sát đỉnh cua</span></div>
+      <div class="slider-scale-labels"><span>Cua rộng giữ tốc</span><span>Cắt sát đỉnh cua</span></div>
     </div>
   `;
 
   container.innerHTML = `
     <div class="garage-shell">
       <div class="garage-topbar">
-        <button class="btn btn-sm" id="btn-back-maps">← Đổi Map</button>
-        <div class="garage-map-pill">
-          <span style="color:var(--text-dim)">Đường đua:</span>
-          <strong style="color:var(--cyan)">${params.mapDef.name}</strong>
-          <span style="color:var(--text-dim)">(${params.mapDef.laps} vòng)</span>
+        <button class="btn btn-sm" id="btn-back-maps">← Đổi đường đua</button>
+        <div class="garage-route-pill">
+          <span style="color:var(--red);font-weight:800">${params.mapDef.jpLabel}</span>
+          <strong>${params.mapDef.name}</strong>
+          <span>${params.mapDef.cornerCount} cua · ${params.mapDef.laps} vòng</span>
         </div>
-        <div style="width:90px"></div>
+        <div style="width:110px"></div>
       </div>
 
-      <div class="garage-car-list">${carCards}</div>
+      <div class="garage-car-list">
+        <div class="garage-section-kicker">Showroom JDM</div>
+        ${carCards}
+      </div>
 
-      <div class="garage-orbit-hint">Giữ chuột kéo ở giữa để xoay 360° ngắm xe</div>
+      <div class="garage-orbit-hint">Giữ chuột kéo giữa màn hình để xoay 360° ngắm xe</div>
 
       <div class="garage-panel">
         <div class="garage-tabs">
-          <button class="garage-tab ${activeTab === 'visual' ? 'active' : ''}" data-tab="visual">Ngoại hình</button>
+          <button class="garage-tab ${activeTab === 'visual' ? 'active' : ''}" data-tab="visual">Ngoại thất</button>
           <button class="garage-tab ${activeTab === 'tuning' ? 'active' : ''}" data-tab="tuning">Setup Lái</button>
         </div>
         <div class="garage-body">${activeTab === 'visual' ? visualHtml : tuningHtml}</div>
         <div class="garage-actions">
           <button class="btn btn-sm" id="btn-reset-car" title="Khôi phục mặc định của xe này">Mặc định</button>
-          <button class="btn btn-accent" id="btn-start-race" style="flex:1">BẮT ĐẦU ĐUA 🏁</button>
+          <button class="btn btn-primary" id="btn-start-race" style="flex:1">XUẤT PHÁT</button>
         </div>
       </div>
     </div>
@@ -323,7 +326,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
   container.querySelector<HTMLInputElement>('#slider-ride')?.addEventListener('input', (e) => {
     const val = parseFloat((e.target as HTMLInputElement).value);
     const lbl = container.querySelector('#val-ride');
-    if (lbl) lbl.textContent = `${Math.round(val * 100)} mm`;
+    if (lbl) lbl.textContent = `${Math.round(val * 1000)} mm`;
     update({ rideHeight: val }, { rebuildCar: true, rerenderUi: false });
   });
   container.querySelector<HTMLInputElement>('#slider-camber')?.addEventListener('input', (e) => {

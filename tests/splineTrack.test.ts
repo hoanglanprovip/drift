@@ -11,13 +11,21 @@ import {
 import { buildTrackScene } from '../src/tracks/trackSceneBuilder';
 
 describe('splineTrack and maps', () => {
-  it('builds smooth 600-sample closed splines with >= 900m length and zero self-intersections for all 4 Japanese maps', () => {
-    expect(MAP_DEFINITIONS.map((m) => m.id)).toEqual(['touge', 'wangan', 'ebisu', 'dockyard']);
+  it('builds smooth 600-sample closed splines with >= 1400m length, >= 10 corners, and zero self-intersections for all 6 Japanese maps', () => {
+    expect(MAP_DEFINITIONS.map((m) => m.id)).toEqual([
+      'sakura-touge',
+      'hakone-autumn',
+      'shonan-coast',
+      'suzuka-gp',
+      'wangan-bay',
+      'yokohama-port',
+    ]);
 
     for (const mapDef of MAP_DEFINITIONS) {
+      expect(mapDef.cornerCount).toBeGreaterThanOrEqual(10);
       const track = buildTrackSpline(mapDef.controlPoints, 600);
       expect(track.samples).toHaveLength(600);
-      expect(track.totalLength).toBeGreaterThanOrEqual(900);
+      expect(track.totalLength).toBeGreaterThanOrEqual(1400);
 
       for (const s of track.samples) {
         expect(Number.isFinite(s.x)).toBe(true);
@@ -58,7 +66,7 @@ describe('splineTrack and maps', () => {
   });
 
   it('projects centerline and left/right edge points accurately even with a stale hintIndex', () => {
-    const mapDef = getMapDefinition('ebisu');
+    const mapDef = getMapDefinition('suzuka-gp');
     const track = buildTrackSpline(mapDef.controlPoints, 600);
     const s300 = track.samples[300];
 
@@ -135,7 +143,7 @@ describe('splineTrack and maps', () => {
   });
 
   it('builds road and curb ribbon meshes with upward (+Y) face normals so asphalt and curbs render visibly from above', () => {
-    const mapDef = getMapDefinition('ebisu');
+    const mapDef = getMapDefinition('sakura-touge');
     const track = buildTrackSpline(mapDef.controlPoints, 600);
     const built = buildTrackScene(mapDef, track);
 

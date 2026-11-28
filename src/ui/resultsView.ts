@@ -21,18 +21,18 @@ export function renderResultsView(container: HTMLElement, params: ResultsViewPar
     params.previousBestTotalMs !== null
       ? (() => {
           const diff = params.totalTimeMs - params.previousBestTotalMs;
-          const color = diff <= 0 ? '#4ade80' : '#f87171';
-          return `<div class="mono" style="font-size:14px;font-weight:800;color:${color}">So với PB cũ: ${formatDeltaMs(diff)}</div>`;
+          const color = diff <= 0 ? 'var(--emerald)' : 'var(--red)';
+          return `<div class="mono" style="font-size:13.5px;font-weight:800;color:${color}">So với PB cũ: ${formatDeltaMs(diff)}</div>`;
         })()
-      : '<div style="font-size:13px;color:var(--text-dim)">Kỷ lục đầu tiên đã được lưu kèm Ghost Car!</div>';
+      : '<div style="font-size:12.5px;color:var(--ink-soft)">Đã lưu kỷ lục cá nhân & Ghost Car cho đường đua này.</div>';
 
   const lapsHtml = params.lapTimesMs
     .map(
       (ms, idx) => `
         <div class="lap-row mono">
-          <span style="color:var(--text-dim)">Vòng ${idx + 1}</span>
-          <strong style="color:${ms === params.bestLapMs ? 'var(--cyan)' : '#f8fafc'}">
-            ${formatTimeMs(ms)} ${ms === params.bestLapMs ? '★ Best' : ''}
+          <span style="color:var(--ink-soft)">Vòng ${idx + 1}</span>
+          <strong style="color:${ms === params.bestLapMs ? 'var(--red)' : 'var(--ink)'}">
+            ${formatTimeMs(ms)} ${ms === params.bestLapMs ? '· BEST' : ''}
           </strong>
         </div>
       `,
@@ -44,17 +44,17 @@ export function renderResultsView(container: HTMLElement, params: ResultsViewPar
       <div class="modal-card">
         <div class="results-header">
           <div>
-            <div style="font-size:12px;color:var(--text-dim);letter-spacing:0.06em;text-transform:uppercase">${params.mapDef.name} • ${params.carName}</div>
-            <h2 style="font-size:24px;font-weight:900;margin-top:2px">HOÀN THÀNH ĐƯỜNG ĐUA</h2>
+            <div style="font-size:11px;font-weight:800;color:var(--red);letter-spacing:0.12em;text-transform:uppercase">${params.mapDef.jpLabel} · ${params.mapDef.name} · ${params.carName}</div>
+            <h2 class="display" style="font-size:24px;font-weight:700;margin-top:3px">HOÀN THÀNH TIME ATTACK</h2>
           </div>
-          <span class="medal-badge medal-${params.medal}" style="width:46px;height:46px;font-size:24px">${params.medal}</span>
+          <span class="medal-badge medal-${params.medal}" style="width:44px;height:44px;font-size:22px">${params.medal}</span>
         </div>
 
-        ${params.isNewTotalRecord ? `<div><span class="new-record-badge">★ KỶ LỤC MỚI! ĐÃ LƯU GHOST PB</span></div>` : ''}
+        ${params.isNewTotalRecord ? `<div><span class="new-record-badge">KỶ LỤC MỚI · ĐÃ CẬP NHẬT GHOST PB</span></div>` : ''}
 
         <div>
-          <div style="font-size:12px;color:var(--text-dim)">Tổng thời gian</div>
-          <div class="results-big-time mono">${formatTimeMs(params.totalTimeMs)}</div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-soft)">Tổng thời gian</div>
+          <div class="results-big-time">${formatTimeMs(params.totalTimeMs)}</div>
           ${deltaHtml}
         </div>
 
@@ -63,9 +63,9 @@ export function renderResultsView(container: HTMLElement, params: ResultsViewPar
         </div>
 
         <div class="modal-actions">
-          <button class="btn btn-accent" id="btn-res-retry">Đua lại (Đuổi Ghost PB)</button>
-          <button class="btn btn-primary" id="btn-res-garage">Về Garage chỉnh xe</button>
-          <button class="btn" id="btn-res-maps">Đổi Map khác</button>
+          <button class="btn btn-primary" id="btn-res-retry">Đua lại (Đuổi Ghost PB)</button>
+          <button class="btn btn-ink" id="btn-res-garage">Về Garage độ xe</button>
+          <button class="btn" id="btn-res-maps">Đổi đường đua khác</button>
         </div>
       </div>
     </div>
