@@ -22,14 +22,14 @@ export interface PersistedData {
 }
 
 const VALID_MAPS: ReadonlySet<string> = new Set([
+  'night-city',
+  'ls-speedway',
+  'ocean-stunt',
+  'pier-circuit',
   'sakura-touge',
-  'hakone-autumn',
-  'shonan-coast',
-  'suzuka-gp',
-  'wangan-bay',
-  'yokohama-port',
+  'wangan-cyber',
 ]);
-const VALID_CARS: ReadonlySet<string> = new Set(['hachi-k', 'kuro-r', 'shiro-s', 'raiden-g']);
+const VALID_CARS: ReadonlySet<string> = new Set(['valkyrie-x', 'raiden-r', 'aegis-gt', 'kusanagi-77']);
 const VALID_FINISHES: ReadonlySet<string> = new Set(['gloss', 'metallic', 'matte']);
 const VALID_LIVERIES: ReadonlySet<string> = new Set(['solid', 'stripes', 'panda', 'kanjo', 'sunset']);
 const VALID_SPOILERS: ReadonlySet<string> = new Set(['stock', 'ducktail', 'gt', 'chassis']);
@@ -95,8 +95,8 @@ function sanitizeCustomization(
 function createEmptyData(): PersistedData {
   return {
     version: 1,
-    selectedMapId: 'sakura-touge',
-    selectedCarId: 'hachi-k',
+    selectedMapId: 'night-city',
+    selectedCarId: 'valkyrie-x',
     records: {},
     ghosts: {},
     customizations: {},
@@ -154,7 +154,7 @@ export class GameStorage {
               bestTotalTimeMs: rec.bestTotalTimeMs,
               bestLapMs: rec.bestLapMs,
               medal: rec.medal ?? 'C',
-              carId: VALID_CARS.has(rec.carId) ? rec.carId : 'hachi-k',
+              carId: VALID_CARS.has(rec.carId) ? rec.carId : 'valkyrie-x',
               recordedAt: typeof rec.recordedAt === 'string' ? rec.recordedAt : '',
             };
           }

@@ -48,7 +48,7 @@ export function renderMapSelectView(container: HTMLElement, params: MapSelectPar
           <div class="brand-mark"></div>
           <div>
             <div class="brand-title">JDM DRIFT RUSH</div>
-            <div class="brand-sub">Japanese Time Attack · 6 Đường Đua Thực Cảnh · Vật Lý Drift ZingSpeed</div>
+            <div class="brand-sub">GTA 5 × Cyberpunk 2077 × JDM · 6 Đường Đua Thực Cảnh · Vật Lý Drift ZingSpeed</div>
           </div>
         </div>
 

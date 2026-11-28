@@ -30,9 +30,9 @@ describe('carBuilder', () => {
   });
 
   it('builds a clean translucent ghost car with zero shadow/underglow clutter', () => {
-    const custom = createDefaultCustomization('kuro-r');
+    const custom = createDefaultCustomization('raiden-r');
     custom.underglowColor = '#ff2e93';
-    const ghost = buildJdmCar('kuro-r', custom, { ghost: true });
+    const ghost = buildJdmCar('raiden-r', custom, { ghost: true });
     expect(ghost.root.getObjectByName('underglow')).toBeUndefined();
     expect(ghost.root.getObjectByName('blob-shadow')).toBeUndefined();
 
@@ -48,8 +48,8 @@ describe('carBuilder', () => {
   });
 
   it('animates wheel spin/steer, brake-light intensity, and progressive nitro flame scales', () => {
-    const custom = createDefaultCustomization('shiro-s');
-    const car = buildJdmCar('shiro-s', custom);
+    const custom = createDefaultCustomization('aegis-gt');
+    const car = buildJdmCar('aegis-gt', custom);
     const flames = car.root.getObjectByName('flames')!;
 
     car.update({ wheelSpinRad: 0, steerRad: 0, braking: false, boostTier: 'none', timeSec: 0 });
@@ -72,8 +72,8 @@ describe('carBuilder', () => {
   });
 
   it('disposes all geometries and materials cleanly without throwing', () => {
-    const custom = createDefaultCustomization('raiden-g');
-    const car = buildJdmCar('raiden-g', custom);
+    const custom = createDefaultCustomization('kusanagi-77');
+    const car = buildJdmCar('kusanagi-77', custom);
     const disposedGeos: ReturnType<typeof vi.spyOn>[] = [];
     const seenGeo = new Set<THREE.BufferGeometry>();
 

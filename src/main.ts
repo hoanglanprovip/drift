@@ -98,13 +98,13 @@ class JdmDriftRushApp {
   }
 
   private buildDaylightStudioGarage(): void {
-    // Bright, crisp Japanese architectural photo studio (Gran Turismo Scapes aesthetic)
-    this.garageScene.background = new THREE.Color('#eae8e1');
-    this.garageScene.fog = new THREE.Fog('#eae8e1', 16, 46);
+    // Sleek neutral automotive photo studio (inspired by modern supercar studio lighting)
+    this.garageScene.background = new THREE.Color('#474d59');
+    this.garageScene.fog = new THREE.Fog('#474d59', 16, 48);
     this.garageScene.environment = this.envMap;
 
-    const hemi = new THREE.HemisphereLight('#ffffff', '#c8c4b8', 1.35);
-    const keySun = new THREE.DirectionalLight('#fffaf2', 2.0);
+    const hemi = new THREE.HemisphereLight('#f8fafc', '#2c313b', 1.45);
+    const keySun = new THREE.DirectionalLight('#fffaf2', 2.3);
     keySun.position.set(7, 13, 8);
     keySun.castShadow = true;
     keySun.shadow.mapSize.set(1024, 1024);
@@ -117,30 +117,36 @@ class JdmDriftRushApp {
     keySun.shadow.camera.bottom = -d;
     keySun.shadow.bias = -0.0005;
 
-    const fillLight = new THREE.DirectionalLight('#dceeff', 0.9);
-    fillLight.position.set(-8, 6, -5);
-    this.garageScene.add(hemi, keySun, fillLight);
+    const fillLight = new THREE.DirectionalLight('#cfe4ff', 1.15);
+    fillLight.position.set(-8, 6, -6);
+    const rimLight = new THREE.DirectionalLight('#ffffff', 0.85);
+    rimLight.position.set(0, 7, -10);
+    this.garageScene.add(hemi, keySun, fillLight, rimLight);
 
-    // Smooth polished architectural concrete studio floor
+    // Smooth matte-satin automotive studio floor (no harsh white hotspot reflection)
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(36, 64),
-      new THREE.MeshStandardMaterial({
-        color: '#dfddd6',
-        roughness: 0.42,
-        metalness: 0.08,
+      new THREE.CircleGeometry(38, 64),
+      new THREE.MeshPhysicalMaterial({
+        color: '#343944',
+        roughness: 0.36,
+        metalness: 0.16,
+        clearcoat: 0.32,
+        clearcoatRoughness: 0.38,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.garageScene.add(floor);
 
-    // Subtle circular brushed-steel showroom turntable seam
+    // Subtle brushed dark-titanium showroom turntable platform
     const turntable = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.45, 3.52, 0.06, 64),
-      new THREE.MeshStandardMaterial({
-        color: '#ecebe6',
-        roughness: 0.25,
-        metalness: 0.12,
+      new THREE.CylinderGeometry(3.48, 3.55, 0.06, 64),
+      new THREE.MeshPhysicalMaterial({
+        color: '#3d4350',
+        roughness: 0.34,
+        metalness: 0.2,
+        clearcoat: 0.36,
+        clearcoatRoughness: 0.34,
       }),
     );
     turntable.position.y = -0.03;
@@ -148,7 +154,7 @@ class JdmDriftRushApp {
     this.garageScene.add(turntable);
 
     const seamRing = new THREE.Mesh(
-      new THREE.RingGeometry(3.44, 3.5, 64),
+      new THREE.RingGeometry(3.46, 3.52, 64),
       new THREE.MeshBasicMaterial({ color: '#d9232e', side: THREE.DoubleSide }),
     );
     seamRing.rotation.x = -Math.PI / 2;
@@ -156,7 +162,7 @@ class JdmDriftRushApp {
     this.garageScene.add(seamRing);
 
     // Overhead softbox studio light panels
-    const panelGeo = new THREE.PlaneGeometry(5.6, 1.1);
+    const panelGeo = new THREE.PlaneGeometry(5.8, 1.15);
     const panelMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide });
     for (const z of [-2.2, 0, 2.2]) {
       const panel = new THREE.Mesh(panelGeo, panelMat);

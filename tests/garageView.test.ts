@@ -49,9 +49,9 @@ describe('garageView slider/color live-drag stability', () => {
 
     // 1. Visual tab: ride height slider & color picker must update with rerenderUi: false, rebuildCar: true
     renderGarageView(fakeContainer, {
-      mapDef: getMapDefinition('sakura-touge'),
-      selectedCarId: 'hachi-k',
-      customization: createDefaultCustomization('hachi-k'),
+      mapDef: getMapDefinition('night-city'),
+      selectedCarId: 'valkyrie-x',
+      customization: createDefaultCustomization('valkyrie-x'),
       activeTab: 'visual',
       onTabChange: vi.fn(),
       onSelectCar: vi.fn(),
@@ -75,9 +75,9 @@ describe('garageView slider/color live-drag stability', () => {
 
     // 2. Tuning tab: handling sliders must update with rebuildCar: false, rerenderUi: false
     renderGarageView(fakeContainer, {
-      mapDef: getMapDefinition('sakura-touge'),
-      selectedCarId: 'hachi-k',
-      customization: createDefaultCustomization('hachi-k'),
+      mapDef: getMapDefinition('night-city'),
+      selectedCarId: 'valkyrie-x',
+      customization: createDefaultCustomization('valkyrie-x'),
       activeTab: 'tuning',
       onTabChange: vi.fn(),
       onSelectCar: vi.fn(),

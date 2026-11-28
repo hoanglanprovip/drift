@@ -483,7 +483,7 @@ export function simulateAutonomousRun(mapId: MapId): {
 } {
   const mapDef = getMapDefinition(mapId);
   const track = buildTrackSpline(mapDef.controlPoints, 600);
-  const tuning = createDefaultCustomization('hachi-k').tuning;
+  const tuning = createDefaultCustomization('valkyrie-x').tuning;
   const s0 = track.samples[0];
   const state = createInitialPhysicsState({
     x: s0.x,

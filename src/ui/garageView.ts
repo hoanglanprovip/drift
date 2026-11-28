@@ -233,7 +233,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
       </div>
 
       <div class="garage-car-list">
-        <div class="garage-section-kicker">Showroom JDM</div>
+        <div class="garage-section-kicker">Showroom Siêu Xe & JDM</div>
         ${carCards}
       </div>
 

@@ -74,12 +74,12 @@ export class RaceVfxManager {
   private readonly materials: THREE.Material[] = [];
 
   constructor(scene: THREE.Scene) {
-    const skidGeo = new THREE.PlaneGeometry(0.32, 1.05);
+    const skidGeo = new THREE.PlaneGeometry(0.3, 1.55);
     skidGeo.rotateX(-Math.PI / 2);
     const skidMat = new THREE.MeshBasicMaterial({
       color: '#090b0f',
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.42,
       depthWrite: false,
     });
     this.skidMesh = new THREE.InstancedMesh(skidGeo, skidMat, MAX_SKIDS);
@@ -198,7 +198,7 @@ export class RaceVfxManager {
       const rightTireZ = rearZ + rightZ * 0.84;
 
       this.skidAccum += state.speed * dt;
-      if (this.skidAccum >= 0.85) {
+      if (this.skidAccum >= 0.72) {
         this.skidAccum = 0;
         this.emitSkid(leftTireX, state.y, leftTireZ, state.moveAngle, state.trackBank);
         this.emitSkid(rightTireX, state.y, rightTireZ, state.moveAngle, state.trackBank);

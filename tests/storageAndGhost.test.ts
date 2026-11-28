@@ -36,55 +36,55 @@ describe('GameStorage and Ghost system', () => {
       { t: 0, x: 0, y: 0, z: 0, h: 0, sl: 0, p: 0 },
       { t: 1, x: 0, y: 0, z: 50, h: 0, sl: 0, p: 1 },
     ];
-    const r1 = storage.submitRaceResult('sakura-touge', {
+    const r1 = storage.submitRaceResult('night-city', {
       totalTimeMs: 75_000,
       bestLapMs: 38_000,
       medal: 'B',
-      carId: 'hachi-k',
+      carId: 'valkyrie-x',
       ghostFrames: ghost1,
     });
     expect(r1.isNewTotalRecord).toBe(true);
     expect(r1.isNewBestLap).toBe(true);
     expect(r1.previousBestTotalMs).toBeNull();
-    expect(storage.getGhost('sakura-touge')).toHaveLength(2);
+    expect(storage.getGhost('night-city')).toHaveLength(2);
 
     // Slower total time, but faster single best lap -> keeps old total+ghost, updates bestLapMs
     const ghost2: GhostFrame[] = [{ t: 0, x: 9, y: 0, z: 9, h: 0, sl: 0, p: 0 }];
-    const r2 = storage.submitRaceResult('sakura-touge', {
+    const r2 = storage.submitRaceResult('night-city', {
       totalTimeMs: 78_000,
       bestLapMs: 35_500,
       medal: 'B',
-      carId: 'kuro-r',
+      carId: 'raiden-r',
       ghostFrames: ghost2,
     });
     expect(r2.isNewTotalRecord).toBe(false);
     expect(r2.isNewBestLap).toBe(true);
-    expect(storage.getRecord('sakura-touge')?.bestTotalTimeMs).toBe(75_000);
-    expect(storage.getRecord('sakura-touge')?.bestLapMs).toBe(35_500);
-    expect(storage.getGhost('sakura-touge')).toHaveLength(2);
+    expect(storage.getRecord('night-city')?.bestTotalTimeMs).toBe(75_000);
+    expect(storage.getRecord('night-city')?.bestLapMs).toBe(35_500);
+    expect(storage.getGhost('night-city')).toHaveLength(2);
 
     // Faster total time -> updates total, medal, carId, and ghost
-    const r3 = storage.submitRaceResult('sakura-touge', {
+    const r3 = storage.submitRaceResult('night-city', {
       totalTimeMs: 68_000,
       bestLapMs: 36_000,
       medal: 'A',
-      carId: 'shiro-s',
+      carId: 'aegis-gt',
       ghostFrames: ghost2,
     });
     expect(r3.isNewTotalRecord).toBe(true);
     expect(r3.previousBestTotalMs).toBe(75_000);
-    expect(storage.getRecord('sakura-touge')?.bestTotalTimeMs).toBe(68_000);
-    expect(storage.getRecord('sakura-touge')?.bestLapMs).toBe(35_500);
-    expect(storage.getRecord('sakura-touge')?.medal).toBe('A');
-    expect(storage.getGhost('sakura-touge')).toHaveLength(1);
+    expect(storage.getRecord('night-city')?.bestTotalTimeMs).toBe(68_000);
+    expect(storage.getRecord('night-city')?.bestLapMs).toBe(35_500);
+    expect(storage.getRecord('night-city')?.medal).toBe('A');
+    expect(storage.getGhost('night-city')).toHaveLength(1);
   });
 
   it('handles corrupt JSON gracefully and preserves TrackRecord on QuotaExceededError', () => {
     const corruptMem = createMemoryStorage();
     corruptMem.store.set(STORAGE_KEY, '{broken-json!!!');
     const s1 = new GameStorage(corruptMem);
-    expect(s1.getRecord('sakura-touge')).toBeNull();
-    expect(s1.getCustomization('hachi-k').bodyColor).toBe('#f4f6f8');
+    expect(s1.getRecord('night-city')).toBeNull();
+    expect(s1.getCustomization('valkyrie-x').bodyColor).toBe('#d7dce3');
 
     // Tight quota that rejects huge ghost array but fits record metadata
     const tightMem = createMemoryStorage(600);
@@ -100,24 +100,24 @@ describe('GameStorage and Ghost system', () => {
     }));
 
     expect(() =>
-      s2.submitRaceResult('wangan-bay', {
+      s2.submitRaceResult('wangan-cyber', {
         totalTimeMs: 65_000,
         bestLapMs: 32_000,
         medal: 'S',
-        carId: 'raiden-g',
+        carId: 'kusanagi-77',
         ghostFrames: hugeGhost,
       }),
     ).not.toThrow();
 
     const reloaded = new GameStorage(tightMem);
-    expect(reloaded.getRecord('wangan-bay')?.bestTotalTimeMs).toBe(65_000);
-    expect(reloaded.getRecord('wangan-bay')?.medal).toBe('S');
+    expect(reloaded.getRecord('wangan-cyber')?.bestTotalTimeMs).toBe(65_000);
+    expect(reloaded.getRecord('wangan-cyber')?.medal).toBe('S');
   });
 
   it('records 20Hz quantized GhostFrames and interpolates across ±PI wraparound', () => {
     const rec = new GhostRecorder();
     rec.sample(0, { x: 1.2345, y: 0.004, z: -2.987, heading: 3.1, slipAngle: 0.1234, progress: 0 });
-    rec.sample(0.02, { x: 2, y: 0, z: 0, heading: 3.1, slipAngle: 0, progress: 0.01 }); // skipped (< 0.05s)
+    rec.sample(0.02, { x: 2, y: 0, z: 0, heading: 3.1, slipAngle: 0, progress: 0.01 });
     rec.sample(GHOST_SAMPLE_INTERVAL_SEC, {
       x: 5.555,
       y: 1.111,
@@ -134,7 +134,6 @@ describe('GameStorage and Ghost system', () => {
     const mid = sampleGhostAtTime(frames, 0.025);
     expect(mid).not.toBeNull();
     expect(mid!.x).toBeCloseTo((1.23 + 5.56) / 2, 1);
-    // Shortest path from +3.10 to -3.10 passes through ±PI (~3.14159), NOT 0!
     expect(Math.abs(mid!.h)).toBeGreaterThan(3.0);
   });
 
@@ -144,9 +143,7 @@ describe('GameStorage and Ghost system', () => {
       { t: 10, x: 0, y: 0, z: 500, h: 0, sl: 0, p: 0.5 },
       { t: 20, x: 0, y: 0, z: 1000, h: 0, sl: 0, p: 1.0 },
     ];
-    // Ghost reached p=0.5 at t=10s. Player reached p=0.5 at t=9.2s -> -800ms (ahead!)
     expect(computeSplitDeltaMs(ghost, 0.5, 9.2)).toBeCloseTo(-800, 0);
-    // Player reached p=0.5 at t=10.6s -> +600ms (behind!)
     expect(computeSplitDeltaMs(ghost, 0.5, 10.6)).toBeCloseTo(600, 0);
     expect(computeSplitDeltaMs(null, 0.5, 9.2)).toBeNull();
   });
@@ -157,21 +154,21 @@ describe('GameStorage and Ghost system', () => {
       STORAGE_KEY,
       JSON.stringify({
         version: 1,
-        selectedMapId: 'sakura-touge',
-        selectedCarId: 'hachi-k',
+        selectedMapId: 'night-city',
+        selectedCarId: 'valkyrie-x',
         customizations: {
-          'hachi-k': { flameColor: 'hacked-invalid-flame', finish: 'bogus', livery: 'bogus' },
+          'valkyrie-x': { flameColor: 'hacked-invalid-flame', finish: 'bogus', livery: 'bogus' },
         },
         ghosts: {
-          'sakura-touge': [null, 'corrupt', { t: 0, x: 1, y: 0, z: 2, h: 0, sl: 0, p: 0 }],
+          'night-city': [null, 'corrupt', { t: 0, x: 1, y: 0, z: 2, h: 0, sl: 0, p: 0 }],
         },
       }),
     );
     const s = new GameStorage(mem);
-    expect(s.getCustomization('hachi-k').flameColor).toBe('cyan');
-    expect(s.getCustomization('hachi-k').finish).toBe('gloss');
-    expect(s.getCustomization('hachi-k').livery).toBe('panda');
-    const ghost = s.getGhost('sakura-touge');
+    expect(s.getCustomization('valkyrie-x').flameColor).toBe('cyan');
+    expect(s.getCustomization('valkyrie-x').finish).toBe('metallic');
+    expect(s.getCustomization('valkyrie-x').livery).toBe('solid');
+    const ghost = s.getGhost('night-city');
     expect(ghost).toHaveLength(1);
     expect(ghost![0].t).toBe(0);
   });

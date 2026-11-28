@@ -26,14 +26,14 @@ const GAS_INPUT: InputState = {
 
 describe('raceSession and empirical map calibration', () => {
   it('clamps tab-switch dt spikes (2.5s) to <= 0.05s and resets cleanly on restart', () => {
-    const mapDef = getMapDefinition('suzuka-gp');
+    const mapDef = getMapDefinition('ls-speedway');
     const track = buildTrackSpline(mapDef.controlPoints, 600);
-    const custom = createDefaultCustomization('hachi-k');
+    const custom = createDefaultCustomization('valkyrie-x');
 
     const session = new RaceSessionController({
       mapDef,
       track,
-      carId: 'hachi-k',
+      carId: 'valkyrie-x',
       customization: custom,
       pbGhostFrames: null,
       headless: true,
@@ -95,9 +95,9 @@ describe('raceSession and empirical map calibration', () => {
   });
 
   it('starts countdown at 3 (never 4), silences audio on restart, aligns car bank roll with road, and prevents bogus reverse-start split deltas', () => {
-    const mapDef = getMapDefinition('wangan-bay');
+    const mapDef = getMapDefinition('wangan-cyber');
     const track = buildTrackSpline(mapDef.controlPoints, 600);
-    const custom = createDefaultCustomization('raiden-g');
+    const custom = createDefaultCustomization('kusanagi-77');
     const stopDriving = vi.fn();
     const fakeSound = {
       stopDriving,
@@ -115,7 +115,7 @@ describe('raceSession and empirical map calibration', () => {
     const session = new RaceSessionController({
       mapDef,
       track,
-      carId: 'raiden-g',
+      carId: 'kusanagi-77',
       customization: custom,
       pbGhostFrames: fakeGhost,
       sound: fakeSound,
@@ -143,7 +143,7 @@ describe('raceSession and empirical map calibration', () => {
     st.trackBank = 0.09;
     st.slipAngle = 0;
     session.stepFrame(0.016, IDLE_INPUT);
-    const carRoot = session.scene!.getObjectByName('jdm-car-raiden-g')!;
+    const carRoot = session.scene!.getObjectByName('jdm-car-kusanagi-77')!;
     expect(carRoot.rotation.z).toBeLessThan(0);
 
     // Restarting mid-race MUST silence driving audio

@@ -1,11 +1,11 @@
-export type CarModelId = 'hachi-k' | 'kuro-r' | 'shiro-s' | 'raiden-g';
+export type CarModelId = 'valkyrie-x' | 'raiden-r' | 'aegis-gt' | 'kusanagi-77';
 export type MapId =
+  | 'night-city'
+  | 'ls-speedway'
+  | 'ocean-stunt'
+  | 'pier-circuit'
   | 'sakura-touge'
-  | 'hakone-autumn'
-  | 'shonan-coast'
-  | 'suzuka-gp'
-  | 'wangan-bay'
-  | 'yokohama-port';
+  | 'wangan-cyber';
 export type PaintFinish = 'gloss' | 'metallic' | 'matte';
 export type LiveryStyle = 'solid' | 'stripes' | 'panda' | 'kanjo' | 'sunset';
 export type SpoilerStyle = 'stock' | 'ducktail' | 'gt' | 'chassis';

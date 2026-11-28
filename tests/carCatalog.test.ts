@@ -9,27 +9,32 @@ import {
 } from '../src/cars/carCatalog';
 
 describe('carCatalog', () => {
-  it('defines all 4 original JDM cars with exact spec default tuning presets', () => {
-    expect(CAR_CATALOG.map((c) => c.id)).toEqual(['hachi-k', 'kuro-r', 'shiro-s', 'raiden-g']);
-    expect(getCarSpec('hachi-k').defaultCustomization.tuning).toEqual({
+  it('defines all 4 original supercar/GT/cyber models with exact default tuning presets', () => {
+    expect(CAR_CATALOG.map((c) => c.id)).toEqual([
+      'valkyrie-x',
+      'raiden-r',
+      'aegis-gt',
+      'kusanagi-77',
+    ]);
+    expect(getCarSpec('valkyrie-x').defaultCustomization.tuning).toEqual({
       driftSensitivity: 0.35,
       counterSteerSnap: 0.3,
-      driftTightness: 0.25,
+      driftTightness: 0.3,
     });
-    expect(getCarSpec('kuro-r').defaultCustomization.tuning).toEqual({
-      driftSensitivity: 0.2,
-      counterSteerSnap: 0.15,
-      driftTightness: 0.45,
+    expect(getCarSpec('raiden-r').defaultCustomization.tuning).toEqual({
+      driftSensitivity: 0.15,
+      counterSteerSnap: 0.4,
+      driftTightness: 0.1,
     });
-    expect(getCarSpec('shiro-s').defaultCustomization.tuning).toEqual({
-      driftSensitivity: 0.4,
-      counterSteerSnap: -0.1,
+    expect(getCarSpec('aegis-gt').defaultCustomization.tuning).toEqual({
+      driftSensitivity: 0.25,
+      counterSteerSnap: 0.1,
       driftTightness: -0.2,
     });
-    expect(getCarSpec('raiden-g').defaultCustomization.tuning).toEqual({
-      driftSensitivity: -0.15,
-      counterSteerSnap: 0.4,
-      driftTightness: -0.3,
+    expect(getCarSpec('kusanagi-77').defaultCustomization.tuning).toEqual({
+      driftSensitivity: 0.4,
+      counterSteerSnap: 0.2,
+      driftTightness: 0.25,
     });
   });
 
@@ -38,9 +43,9 @@ describe('carCatalog', () => {
     expect(UNDERGLOW_PRESETS).toHaveLength(8);
     expect(UNDERGLOW_PRESETS[0].hex).toBeNull();
 
-    const a = createDefaultCustomization('hachi-k');
+    const a = createDefaultCustomization('valkyrie-x');
     a.tuning.driftSensitivity = -1;
-    expect(createDefaultCustomization('hachi-k').tuning.driftSensitivity).toBe(0.35);
+    expect(createDefaultCustomization('valkyrie-x').tuning.driftSensitivity).toBe(0.35);
 
     expect(
       clampTuning(
