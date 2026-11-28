@@ -16,6 +16,11 @@ import type {
   SpoilerStyle,
 } from '../types/game';
 
+export interface CustomizationChangeMeta {
+  rebuildCar: boolean;
+  rerenderUi: boolean;
+}
+
 export interface GarageViewParams {
   mapDef: MapDefinition;
   selectedCarId: CarModelId;
@@ -23,7 +28,7 @@ export interface GarageViewParams {
   activeTab: 'visual' | 'tuning';
   onTabChange: (tab: 'visual' | 'tuning') => void;
   onSelectCar: (id: CarModelId) => void;
-  onChangeCustomization: (next: CarCustomization) => void;
+  onChangeCustomization: (next: CarCustomization, meta: CustomizationChangeMeta) => void;
   onResetCustomization: () => void;
   onBackToMaps: () => void;
   onStartRace: () => void;
@@ -148,12 +153,12 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     </div>
 
     <div class="slider-row">
-      <div class="custom-group-title"><span>Hạ gầm (Stance)</span><span class="mono">${Math.round(c.rideHeight * 100)} mm</span></div>
+      <div class="custom-group-title"><span>Hạ gầm (Stance)</span><span class="mono" id="val-ride">${Math.round(c.rideHeight * 100)} mm</span></div>
       <input type="range" id="slider-ride" min="0" max="0.10" step="0.01" value="${c.rideHeight}" />
     </div>
 
     <div class="slider-row">
-      <div class="custom-group-title"><span>Góc nghiêng bánh (Camber)</span><span class="mono">-${c.camberDeg}°</span></div>
+      <div class="custom-group-title"><span>Góc nghiêng bánh (Camber)</span><span class="mono" id="val-camber">-${c.camberDeg}°</span></div>
       <input type="range" id="slider-camber" min="0" max="10" step="1" value="${c.camberDeg}" />
     </div>
 
@@ -190,7 +195,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     <div class="slider-row">
       <div class="custom-group-title">
         <span>Độ nhạy vào Drift</span>
-        <span class="mono" style="color:var(--cyan)">${fmtPct(c.tuning.driftSensitivity)}</span>
+        <span class="mono" id="val-tune-sens" style="color:var(--cyan)">${fmtPct(c.tuning.driftSensitivity)}</span>
       </div>
       <input type="range" id="tune-sens" min="-1" max="1" step="0.05" value="${c.tuning.driftSensitivity}" />
       <div class="map-meta"><span>Êm tuyến tính</span><span>Vẩy đuôi cực gắt</span></div>
@@ -199,7 +204,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     <div class="slider-row">
       <div class="custom-group-title">
         <span>Lực kéo mũi thoát cua</span>
-        <span class="mono" style="color:var(--cyan)">${fmtPct(c.tuning.counterSteerSnap)}</span>
+        <span class="mono" id="val-tune-snap" style="color:var(--cyan)">${fmtPct(c.tuning.counterSteerSnap)}</span>
       </div>
       <input type="range" id="tune-snap" min="-1" max="1" step="0.05" value="${c.tuning.counterSteerSnap}" />
       <div class="map-meta"><span>Trả mượt dài</span><span>Giật thẳng siêu nhanh</span></div>
@@ -208,7 +213,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     <div class="slider-row">
       <div class="custom-group-title">
         <span>Độ gắt góc cua Drift</span>
-        <span class="mono" style="color:var(--cyan)">${fmtPct(c.tuning.driftTightness)}</span>
+        <span class="mono" id="val-tune-tight" style="color:var(--cyan)">${fmtPct(c.tuning.driftTightness)}</span>
       </div>
       <input type="range" id="tune-tight" min="-1" max="1" step="0.05" value="${c.tuning.driftTightness}" />
       <div class="map-meta"><span>Cua rộng giữ tốc</span><span>Cắt sát đỉnh cua</span></div>
@@ -248,12 +253,21 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
   const bodyEl = container.querySelector<HTMLElement>('.garage-body');
   if (bodyEl) bodyEl.scrollTop = scrollPrev;
 
-  const update = (patch: Partial<CarCustomization>) => {
-    params.onChangeCustomization({
-      ...c,
+  // Mutable live copy keeps multi-slider drags in sync without tearing down active DOM <input> nodes
+  let current: CarCustomization = { ...c, tuning: { ...c.tuning } };
+  const update = (
+    patch: Partial<CarCustomization>,
+    meta: CustomizationChangeMeta = { rebuildCar: true, rerenderUi: true },
+  ) => {
+    current = {
+      ...current,
       ...patch,
-      tuning: { ...c.tuning, ...(patch.tuning ?? {}) },
-    });
+      tuning: { ...current.tuning, ...(patch.tuning ?? {}) },
+    };
+    params.onChangeCustomization(
+      { ...current, tuning: { ...current.tuning } },
+      meta,
+    );
   };
 
   container.querySelector('#btn-back-maps')?.addEventListener('click', params.onBackToMaps);
@@ -274,7 +288,10 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     el.addEventListener('click', () => update({ bodyColor: el.dataset.paint! }));
   });
   container.querySelector<HTMLInputElement>('#input-body-color')?.addEventListener('input', (e) => {
-    update({ bodyColor: (e.target as HTMLInputElement).value });
+    update(
+      { bodyColor: (e.target as HTMLInputElement).value },
+      { rebuildCar: true, rerenderUi: false },
+    );
   });
   container.querySelectorAll<HTMLElement>('[data-finish]').forEach((el) => {
     el.addEventListener('click', () => update({ finish: el.dataset.finish as PaintFinish }));
@@ -304,25 +321,43 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
   });
 
   container.querySelector<HTMLInputElement>('#slider-ride')?.addEventListener('input', (e) => {
-    update({ rideHeight: parseFloat((e.target as HTMLInputElement).value) });
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    const lbl = container.querySelector('#val-ride');
+    if (lbl) lbl.textContent = `${Math.round(val * 100)} mm`;
+    update({ rideHeight: val }, { rebuildCar: true, rerenderUi: false });
   });
   container.querySelector<HTMLInputElement>('#slider-camber')?.addEventListener('input', (e) => {
-    update({ camberDeg: parseInt((e.target as HTMLInputElement).value, 10) });
+    const val = parseInt((e.target as HTMLInputElement).value, 10);
+    const lbl = container.querySelector('#val-camber');
+    if (lbl) lbl.textContent = `-${val}°`;
+    update({ camberDeg: val }, { rebuildCar: true, rerenderUi: false });
   });
 
   container.querySelector<HTMLInputElement>('#tune-sens')?.addEventListener('input', (e) => {
-    update({
-      tuning: { ...c.tuning, driftSensitivity: parseFloat((e.target as HTMLInputElement).value) },
-    });
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    const lbl = container.querySelector('#val-tune-sens');
+    if (lbl) lbl.textContent = fmtPct(val);
+    update(
+      { tuning: { ...current.tuning, driftSensitivity: val } },
+      { rebuildCar: false, rerenderUi: false },
+    );
   });
   container.querySelector<HTMLInputElement>('#tune-snap')?.addEventListener('input', (e) => {
-    update({
-      tuning: { ...c.tuning, counterSteerSnap: parseFloat((e.target as HTMLInputElement).value) },
-    });
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    const lbl = container.querySelector('#val-tune-snap');
+    if (lbl) lbl.textContent = fmtPct(val);
+    update(
+      { tuning: { ...current.tuning, counterSteerSnap: val } },
+      { rebuildCar: false, rerenderUi: false },
+    );
   });
   container.querySelector<HTMLInputElement>('#tune-tight')?.addEventListener('input', (e) => {
-    update({
-      tuning: { ...c.tuning, driftTightness: parseFloat((e.target as HTMLInputElement).value) },
-    });
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    const lbl = container.querySelector('#val-tune-tight');
+    if (lbl) lbl.textContent = fmtPct(val);
+    update(
+      { tuning: { ...current.tuning, driftTightness: val } },
+      { rebuildCar: false, rerenderUi: false },
+    );
   });
 }

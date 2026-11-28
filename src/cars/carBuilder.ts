@@ -193,7 +193,8 @@ function createExtrudedProfile(
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i);
     const pz = pos.getZ(i);
-    uvs[i * 2] = (px - box.min.x) / spanX;
+    // Map car left (+max.x) -> u = 0, car right (-min.x) -> u = 1 so hood numbers read left-to-right
+    uvs[i * 2] = (box.max.x - px) / spanX;
     // v = 0 at nose (+max.z), v = 1 at tail (-min.z) matching canvas y top-to-bottom
     uvs[i * 2 + 1] = 1 - (box.max.z - pz) / spanZ;
   }
@@ -395,6 +396,7 @@ export function buildJdmCar(
   // 1. Sculpted Main Body + Cabin Greenhouse
   const lowerGeo = trackGeo(createExtrudedProfile(sil.lowerProfile, sil.width, 0.06, 0.08));
   const lowerMesh = new THREE.Mesh(lowerGeo, bodyMat);
+  lowerMesh.name = 'lower-body';
   chassis.add(lowerMesh);
 
   const cabinWidth = sil.width * sil.cabinWidthRatio;
@@ -422,60 +424,68 @@ export function buildJdmCar(
   mirrorR.position.set(-sil.width * 0.5 - 0.03, 0.92, 0.58);
   chassis.add(mirrorL, mirrorR);
 
-  // Hood vent / scoop accent
+  // Hood vent / scoop accent (sits proudly above the +0.06m beveled hood line)
+  const hoodY = sil.lowerProfile[4][1] + 0.068;
   const hoodVent = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.56, 0.04, 0.42)),
     trimMat,
   );
-  hoodVent.position.set(0, 0.82, 1.12);
+  hoodVent.position.set(0, hoodY, 1.12);
   hoodVent.rotation.x = 0.08;
   chassis.add(hoodVent);
 
-  // Front grille & silver intercooler core
+  // Front grille & silver intercooler core (offset past +0.06m ExtrudeGeometry bevel)
   const frontZ = sil.lowerProfile[sil.lowerProfile.length - 2][0];
   const rearZ = sil.lowerProfile[1][0];
   const intake = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(sil.width * 0.56, 0.2, 0.14)),
     trimMat,
   );
-  intake.position.set(0, 0.36, frontZ - 0.02);
+  intake.position.set(0, 0.36, frontZ + 0.02);
   chassis.add(intake);
 
   const intercooler = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(sil.width * 0.44, 0.15, 0.06)),
     chromeMat,
   );
-  intercooler.position.set(0, 0.36, frontZ + 0.03);
+  intercooler.position.set(0, 0.36, frontZ + 0.08);
   chassis.add(intercooler);
 
-  // 2. Signature Front Headlights (per JDM model)
+  // 2. Signature Front Headlights (per JDM model, proud of beveled nose)
+  const headlightsGroup = new THREE.Group();
+  headlightsGroup.name = 'headlights';
+  chassis.add(headlightsGroup);
+
   const hlX = sil.width * 0.33;
   if (sil.headlightStyle === 'popup') {
-    // Classic 80s angled pop-up lamp housings
-    const podGeo = trackGeo(new THREE.BoxGeometry(0.36, 0.14, 0.24));
-    const lensGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.1, 0.05));
+    // Classic 80s angled pop-up lamp housings + glowing front bumper fog/park lenses
+    const podGeo = trackGeo(new THREE.BoxGeometry(0.36, 0.15, 0.26));
+    const lensGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.11, 0.06));
     for (const s of [-1, 1]) {
       const pod = new THREE.Mesh(podGeo, trimMat);
-      pod.position.set(s * hlX, 0.72, frontZ - 0.22);
+      pod.position.set(s * hlX, 0.78, frontZ - 0.14);
       const lens = new THREE.Mesh(lensGeo, headlightMat);
-      lens.position.set(s * hlX, 0.72, frontZ - 0.09);
-      chassis.add(pod, lens);
+      lens.position.set(s * hlX, 0.78, frontZ + 0.01);
+      const bumperLamp = new THREE.Mesh(lensGeo, headlightMat);
+      bumperLamp.scale.set(0.85, 0.65, 1);
+      bumperLamp.position.set(s * hlX, 0.56, frontZ + 0.065);
+      headlightsGroup.add(pod, lens, bumperLamp);
     }
   } else if (sil.headlightStyle === 'swept') {
-    const lensGeo = trackGeo(new THREE.BoxGeometry(0.42, 0.1, 0.22));
-    for (const s of [-1, 1]) {
-      const lens = new THREE.Mesh(lensGeo, headlightMat);
-      lens.position.set(s * hlX, 0.62, frontZ - 0.12);
-      lens.rotation.y = s * -0.25;
-      lens.rotation.z = s * 0.12;
-      chassis.add(lens);
-    }
-  } else {
-    const lensGeo = trackGeo(new THREE.BoxGeometry(0.38, 0.12, 0.1));
+    const lensGeo = trackGeo(new THREE.BoxGeometry(0.42, 0.11, 0.22));
     for (const s of [-1, 1]) {
       const lens = new THREE.Mesh(lensGeo, headlightMat);
       lens.position.set(s * hlX, 0.62, frontZ - 0.02);
-      chassis.add(lens);
+      lens.rotation.y = s * -0.22;
+      lens.rotation.z = s * 0.1;
+      headlightsGroup.add(lens);
+    }
+  } else {
+    const lensGeo = trackGeo(new THREE.BoxGeometry(0.38, 0.13, 0.1));
+    for (const s of [-1, 1]) {
+      const lens = new THREE.Mesh(lensGeo, headlightMat);
+      lens.position.set(s * hlX, 0.62, frontZ + 0.055);
+      headlightsGroup.add(lens);
     }
   }
 
@@ -500,13 +510,17 @@ export function buildJdmCar(
     chassis.add(beam);
   }
 
-  // 3. Signature JDM Taillights (huge visual identity in rear-chase view!)
+  // 3. Signature JDM Taillights (strictly proud of rear -0.06m beveled bumper!)
   const rearGarnish = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(sil.width * 0.86, 0.18, 0.08)),
+    trackGeo(new THREE.BoxGeometry(sil.width * 0.84, 0.18, 0.06)),
     trimMat,
   );
-  rearGarnish.position.set(0, 0.66, rearZ + 0.01);
+  rearGarnish.position.set(0, 0.66, rearZ - 0.055);
   chassis.add(rearGarnish);
+
+  const taillightsGroup = new THREE.Group();
+  taillightsGroup.name = 'taillights';
+  chassis.add(taillightsGroup);
 
   if (sil.taillightStyle === 'quad-round') {
     // Iconic 4 glowing round crimson tail lamps
@@ -514,43 +528,44 @@ export function buildJdmCar(
     ringGeo.rotateX(Math.PI / 2);
     for (const xOff of [-0.62, -0.4, 0.4, 0.62]) {
       const lamp = new THREE.Mesh(ringGeo, taillightMat);
-      lamp.position.set(xOff, 0.66, rearZ - 0.025);
-      chassis.add(lamp);
+      lamp.position.set(xOff, 0.66, rearZ - 0.086);
+      taillightsGroup.add(lamp);
     }
   } else if (sil.taillightStyle === 'smoked-bar') {
     // Full-width sleek 90s rotary LED taillight bar
     const bar = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(sil.width * 0.8, 0.1, 0.06)),
+      trackGeo(new THREE.BoxGeometry(sil.width * 0.78, 0.11, 0.055)),
       taillightMat,
     );
-    bar.position.set(0, 0.66, rearZ - 0.025);
-    chassis.add(bar);
+    bar.position.set(0, 0.66, rearZ - 0.086);
+    taillightsGroup.add(bar);
   } else if (sil.taillightStyle === 'sharp-split') {
-    const lampGeo = trackGeo(new THREE.BoxGeometry(0.46, 0.13, 0.06));
+    const lampGeo = trackGeo(new THREE.BoxGeometry(0.46, 0.13, 0.055));
     for (const s of [-1, 1]) {
       const lamp = new THREE.Mesh(lampGeo, taillightMat);
-      lamp.position.set(s * 0.56, 0.67, rearZ - 0.025);
+      lamp.position.set(s * 0.56, 0.67, rearZ - 0.086);
       lamp.rotation.z = s * -0.08;
-      chassis.add(lamp);
+      taillightsGroup.add(lamp);
     }
   } else {
     // Classic 80s blocky quad-block taillights
-    const blockGeo = trackGeo(new THREE.BoxGeometry(0.24, 0.13, 0.06));
+    const blockGeo = trackGeo(new THREE.BoxGeometry(0.24, 0.13, 0.055));
     for (const xOff of [-0.62, -0.34, 0.34, 0.62]) {
       const lamp = new THREE.Mesh(blockGeo, taillightMat);
-      lamp.position.set(xOff, 0.66, rearZ - 0.025);
-      chassis.add(lamp);
+      lamp.position.set(xOff, 0.66, rearZ - 0.086);
+      taillightsGroup.add(lamp);
     }
   }
 
-  // Rear Japanese license plate box
+  // Rear Japanese license plate box (proud of rear bumper)
   const plate = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.36, 0.17, 0.04)),
     isGhost
       ? glassMat
       : trackMat(new THREE.MeshBasicMaterial({ color: '#f8fafc' })),
   );
-  plate.position.set(0, 0.44, rearZ - 0.01);
+  plate.name = 'rear-plate';
+  plate.position.set(0, 0.44, rearZ - 0.082);
   chassis.add(plate);
 
   // 4. Exhaust Pipes + Twin Dynamic Nitro Flames
@@ -578,7 +593,7 @@ export function buildJdmCar(
   flamesGroup.visible = false;
   chassis.add(flamesGroup);
 
-  const flamePalette = FLAME_COLORS[custom.flameColor];
+  const flamePalette = FLAME_COLORS[custom.flameColor] ?? FLAME_COLORS.cyan;
   const outerFlameMat = trackMat(
     new THREE.MeshBasicMaterial({
       color: flamePalette.outer,

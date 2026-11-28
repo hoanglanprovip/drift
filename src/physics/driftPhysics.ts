@@ -88,6 +88,7 @@ export function createInitialPhysicsState(spawn: {
     peakSlipAngle: 0,
     driftClean: true,
     counterSteerTimer: 0,
+    driftLockUntilRelease: false,
     nitroCharge: 0,
     nitroTanks: 0,
     nitroRemaining: 0,
@@ -278,9 +279,17 @@ export function stepCarPhysics(
 
   // 3. Drift state transitions & steering kinematics
   const steer = input.steer;
+  if (!input.drift) {
+    state.driftLockUntilRelease = false;
+  }
 
   if (state.driftState !== 'DRIFTING') {
-    if (input.drift && steer !== 0 && state.speed >= MIN_DRIFT_ENTRY_SPEED) {
+    if (
+      input.drift &&
+      !state.driftLockUntilRelease &&
+      steer !== 0 &&
+      state.speed >= MIN_DRIFT_ENTRY_SPEED
+    ) {
       state.driftState = 'DRIFTING';
       state.driftDir = steer;
       state.driftDuration = 0;
@@ -352,6 +361,9 @@ export function stepCarPhysics(
 
     // Exit drift condition
     if (!input.drift || state.counterSteerTimer >= 0.14 || state.speed < MIN_DRIFT_HOLD_SPEED) {
+      if (input.drift && state.counterSteerTimer >= 0.14) {
+        state.driftLockUntilRelease = true;
+      }
       finishDrift(state, events);
     }
   } else {
@@ -440,13 +452,16 @@ export function stepCarPhysics(
     // Align smoothly along track tangent in the car's general travel direction
     const forwardTangentAngle = Math.atan2(proj.tx, proj.tz);
     const diffForward = wrapAngle(state.moveAngle - forwardTangentAngle);
-    const tangentAngle =
-      Math.abs(diffForward) <= Math.PI / 2
-        ? forwardTangentAngle
-        : wrapAngle(forwardTangentAngle + Math.PI);
+    const facingForward = Math.abs(diffForward) <= Math.PI / 2;
+    const tangentAngle = facingForward
+      ? forwardTangentAngle
+      : wrapAngle(forwardTangentAngle + Math.PI);
     const impactAngle = Math.abs(wrapAngle(state.moveAngle - tangentAngle));
 
-    const inwardNudge = side * 0.065; // ~3.7 deg gentle separation off barrier
+    // Orient inward rebound away from the barrier regardless of forward/reverse or 180-deg heading
+    const movingForward = state.speed >= 0;
+    const inwardSign = facingForward === movingForward ? side : -side;
+    const inwardNudge = inwardSign * 0.065; // ~3.7 deg gentle separation off barrier
     state.moveAngle = wrapAngle(tangentAngle + inwardNudge);
     state.slipAngle *= 0.35;
     state.heading = wrapAngle(state.moveAngle + state.slipAngle);

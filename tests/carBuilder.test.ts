@@ -90,4 +90,53 @@ describe('carBuilder', () => {
       expect(spy).toHaveBeenCalledTimes(1);
     }
   });
+
+  it('positions rear taillights/plate and front headlights strictly proud of beveled chassis and maps livery UVs left-to-right', () => {
+    for (const spec of CAR_CATALOG) {
+      const custom = createDefaultCustomization(spec.id);
+      const car = buildJdmCar(spec.id, custom);
+      car.root.updateMatrixWorld(true);
+
+      const lowerBody = car.root.getObjectByName('lower-body') as THREE.Mesh;
+      const taillights = car.root.getObjectByName('taillights');
+      const headlights = car.root.getObjectByName('headlights');
+      const rearPlate = car.root.getObjectByName('rear-plate');
+
+      expect(lowerBody, `${spec.id} lower-body`).toBeTruthy();
+      expect(taillights, `${spec.id} taillights`).toBeTruthy();
+      expect(headlights, `${spec.id} headlights`).toBeTruthy();
+      expect(rearPlate, `${spec.id} rear-plate`).toBeTruthy();
+
+      const bodyBox = new THREE.Box3().setFromObject(lowerBody);
+      const tailBox = new THREE.Box3().setFromObject(taillights!);
+      const headBox = new THREE.Box3().setFromObject(headlights!);
+      const plateBox = new THREE.Box3().setFromObject(rearPlate!);
+
+      // Rear taillights & plate must protrude cleanly behind chassis min Z (not buried in +0.06m bevel)
+      expect(tailBox.min.z, `${spec.id} taillights buried`).toBeLessThan(bodyBox.min.z - 0.005);
+      expect(plateBox.min.z, `${spec.id} rear-plate buried`).toBeLessThan(bodyBox.min.z - 0.005);
+      // Front headlights must protrude cleanly at front nose
+      expect(headBox.max.z, `${spec.id} headlights buried`).toBeGreaterThan(bodyBox.max.z - 0.05);
+
+      // Verify planar UV maps car's left (+X) to u ~ 0 and right (-X) to u ~ 1 so Kanjo hood numbers aren't mirrored
+      const pos = lowerBody.geometry.attributes.position;
+      const uv = lowerBody.geometry.attributes.uv;
+      let leftU = 0;
+      let leftCnt = 0;
+      let rightU = 0;
+      let rightCnt = 0;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getX(i) > 0.5) {
+          leftU += uv.getX(i);
+          leftCnt++;
+        } else if (pos.getX(i) < -0.5) {
+          rightU += uv.getX(i);
+          rightCnt++;
+        }
+      }
+      expect(leftU / leftCnt, `${spec.id} UV horizontally mirrored`).toBeLessThan(rightU / rightCnt);
+
+      car.dispose();
+    }
+  });
 });

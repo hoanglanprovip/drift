@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAP_DEFINITIONS, computeMedal, getMapDefinition } from '../src/tracks/maps';
 import {
@@ -7,6 +8,7 @@ import {
   projectToTrack,
   updateLapTracker,
 } from '../src/tracks/splineTrack';
+import { buildTrackScene } from '../src/tracks/trackSceneBuilder';
 
 describe('splineTrack and maps', () => {
   it('builds smooth 600-sample closed splines with >= 900m length and zero self-intersections for all 4 Japanese maps', () => {
@@ -130,5 +132,28 @@ describe('splineTrack and maps', () => {
       expect(computeMedal(mapDef.id, B - 100)).toBe('B');
       expect(computeMedal(mapDef.id, B + 5000)).toBe('C');
     }
+  });
+
+  it('builds road and curb ribbon meshes with upward (+Y) face normals so asphalt and curbs render visibly from above', () => {
+    const mapDef = getMapDefinition('ebisu');
+    const track = buildTrackSpline(mapDef.controlPoints, 600);
+    const built = buildTrackScene(mapDef, track);
+
+    // First road ribbon mesh (after sky sphere & ground plane) must have upward (+Y) normals
+    const roadMesh = built.group.children.find(
+      (c): c is THREE.Mesh =>
+        c instanceof THREE.Mesh &&
+        c.geometry instanceof THREE.BufferGeometry &&
+        c.geometry.attributes.position.count === (track.samples.length + 1) * 2,
+    );
+    expect(roadMesh).toBeTruthy();
+    const normAttr = roadMesh!.geometry.attributes.normal;
+    let avgNy = 0;
+    for (let i = 0; i < normAttr.count; i++) {
+      avgNy += normAttr.getY(i);
+    }
+    avgNy /= normAttr.count;
+    expect(avgNy).toBeGreaterThan(0.8);
+    built.dispose();
   });
 });

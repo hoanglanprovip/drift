@@ -139,7 +139,7 @@ export class RaceVfxManager {
 
   private emitSkid(x: number, y: number, z: number, moveAngle: number, bank: number): void {
     this.dummy.position.set(x, y + 0.035, z);
-    this.dummy.rotation.set(0, moveAngle, bank);
+    this.dummy.rotation.set(0, moveAngle, -bank);
     this.dummy.scale.set(1, 1, 1);
     this.dummy.updateMatrix();
     this.skidMesh.setMatrixAt(this.skidCursor, this.dummy.matrix);

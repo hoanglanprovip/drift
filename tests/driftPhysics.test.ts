@@ -355,4 +355,42 @@ describe('driftPhysics', () => {
     expect(state.nitroTanks).toBe(2); // Stored full tanks NEVER lost!
     expect(Math.abs(wrapAngle(state.moveAngle))).toBeLessThan(0.25); // Sliding parallel to wall
   });
+
+  it('does NOT immediately re-enter an opposite drift when counter-steer timer exits while Shift stays held', () => {
+    const state = createInitialPhysicsState({ x: 0, y: 0, z: 0, heading: 0 });
+    state.speed = 55;
+    // Establish right drift (driftDir = +1)
+    stepMany(state, 35, () => makeInput({ throttle: true, steer: 1, drift: true }));
+    expect(state.driftState).toBe('DRIFTING');
+    expect(state.driftDir).toBe(1);
+
+    // Hold strong counter-steer (steer = -1) while keeping Shift held for 0.25s (15 steps)
+    stepMany(state, 15, () => makeInput({ throttle: true, steer: -1, drift: true }));
+    // Must exit cleanly into EXIT_RECOVERY / GRIP and NOT flip into a left (-1) drift until Shift is released
+    expect(state.driftState).not.toBe('DRIFTING');
+
+    // Releasing Shift and re-pressing Shift + steer=-1 cleanly starts a new left drift
+    stepCarPhysics(state, makeInput({ throttle: true, steer: -1, drift: false }), NEUTRAL_TUNING, openArenaProject);
+    stepCarPhysics(state, makeInput({ throttle: true, steer: -1, drift: true }), NEUTRAL_TUNING, openArenaProject);
+    expect(state.driftState).toBe('DRIFTING');
+    expect(state.driftDir).toBe(-1);
+  });
+
+  it('nudges wall rebounds AWAY from the barrier even when facing 180 deg opposite spline tangent or reversing', () => {
+    // Facing 180 deg opposite (+Z track, car facing -Z = Math.PI) near right wall (x = -7.5, lat = +7.5)
+    const opp = createInitialPhysicsState({ x: -7.5, y: 0, z: 0, heading: Math.PI + 0.35 });
+    opp.moveAngle = wrapAngle(Math.PI + 0.35); // angled into x = -8 wall (sin(PI+0.35) < 0)
+    opp.speed = 30;
+    stepCarPhysics(opp, makeInput({ throttle: true }), NEUTRAL_TUNING, straightTrackProject(8));
+    // Rebound velocity vx = sin(moveAngle) * speed must point toward centerline (+X > 0), NOT deeper into -X wall!
+    expect(Math.sin(opp.moveAngle) * opp.speed).toBeGreaterThan(0);
+
+    // Reversing (speed < 0) into right wall (x = -7.5, heading = +0.35 so backward moves toward -X)
+    const rev = createInitialPhysicsState({ x: -7.5, y: 0, z: 0, heading: 0.35 });
+    rev.moveAngle = 0.35;
+    rev.speed = -12; // vx = sin(0.35)*(-12) < 0 -> pushes into x = -8 wall
+    stepCarPhysics(rev, makeInput({ throttle: false, brake: true }), NEUTRAL_TUNING, straightTrackProject(8));
+    // Rebound velocity vx = sin(moveAngle) * speed must move toward centerline (+X > 0), NOT back into -X wall!
+    expect(Math.sin(rev.moveAngle) * rev.speed).toBeGreaterThan(0);
+  });
 });

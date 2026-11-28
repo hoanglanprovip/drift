@@ -72,6 +72,7 @@ export interface CarPhysicsState {
   peakSlipAngle: number;
   driftClean: boolean;
   counterSteerTimer: number;
+  driftLockUntilRelease: boolean;
   nitroCharge: number;
   nitroTanks: number;
   nitroRemaining: number;

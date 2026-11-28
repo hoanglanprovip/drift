@@ -175,7 +175,7 @@ function buildRibbonGeometry(
 
     if (i < n) {
       const base = i * 2;
-      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
     }
   }
 
@@ -262,7 +262,7 @@ export function buildTrackScene(mapDef: MapDefinition, track: SplineTrackData): 
   const roadGeo = trackGeo(buildRibbonGeometry(track, (hw) => -hw, (hw) => hw, 0, 0, 14));
   const roadMat = trackMat(
     new THREE.MeshStandardMaterial({
-      map: asphaltTex ?? undefined,
+      ...(asphaltTex ? { map: asphaltTex } : {}),
       color: asphaltTex ? 0xffffff : 0x22252d,
       roughness: mapDef.theme === 'dockyard' ? 0.42 : 0.78,
       metalness: mapDef.theme === 'dockyard' ? 0.22 : 0.08,
@@ -285,7 +285,7 @@ export function buildTrackScene(mapDef: MapDefinition, track: SplineTrackData): 
   if (curbTex) textures.push(curbTex);
   const curbMat = trackMat(
     new THREE.MeshLambertMaterial({
-      map: curbTex ?? undefined,
+      ...(curbTex ? { map: curbTex } : {}),
       color: 0xffffff,
     }),
   );
@@ -359,7 +359,7 @@ export function buildTrackScene(mapDef: MapDefinition, track: SplineTrackData): 
   if (checkTex) textures.push(checkTex);
   const stripGeo = trackGeo(new THREE.PlaneGeometry(s0.width - 0.6, 3.2));
   const stripMat = trackMat(
-    new THREE.MeshBasicMaterial({ map: checkTex ?? undefined, color: 0xffffff }),
+    new THREE.MeshBasicMaterial({ ...(checkTex ? { map: checkTex } : {}), color: 0xffffff }),
   );
   const strip = new THREE.Mesh(stripGeo, stripMat);
   strip.rotation.x = -Math.PI / 2;
@@ -423,14 +423,14 @@ export function buildTrackScene(mapDef: MapDefinition, track: SplineTrackData): 
   const chevGeo = trackGeo(new THREE.PlaneGeometry(3.6, 1.8));
   const chevRightMat = trackMat(
     new THREE.MeshBasicMaterial({
-      map: chevRightTex ?? undefined,
+      ...(chevRightTex ? { map: chevRightTex } : {}),
       color: 0xffffff,
       side: THREE.DoubleSide,
     }),
   );
   const chevLeftMat = trackMat(
     new THREE.MeshBasicMaterial({
-      map: chevLeftTex ?? undefined,
+      ...(chevLeftTex ? { map: chevLeftTex } : {}),
       color: 0xffffff,
       side: THREE.DoubleSide,
     }),

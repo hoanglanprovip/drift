@@ -267,10 +267,10 @@ class JdmDriftRushApp {
         this.rebuildGarageCar();
         this.paintGarageUi();
       },
-      onChangeCustomization: (next: CarCustomization) => {
+      onChangeCustomization: (next: CarCustomization, meta) => {
         this.storage.saveCustomization(this.selectedCarId, next);
-        this.rebuildGarageCar();
-        this.paintGarageUi();
+        if (meta.rebuildCar) this.rebuildGarageCar();
+        if (meta.rerenderUi) this.paintGarageUi();
       },
       onResetCustomization: () => {
         const def = createDefaultCustomization(this.selectedCarId);

@@ -150,4 +150,29 @@ describe('GameStorage and Ghost system', () => {
     expect(computeSplitDeltaMs(ghost, 0.5, 10.6)).toBeCloseTo(600, 0);
     expect(computeSplitDeltaMs(null, 0.5, 9.2)).toBeNull();
   });
+
+  it('sanitizes tampered flameColor and malformed ghost frame elements on load so runtime never crashes', () => {
+    const mem = createMemoryStorage();
+    mem.store.set(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        selectedMapId: 'touge',
+        selectedCarId: 'hachi-k',
+        customizations: {
+          'hachi-k': { flameColor: 'hacked-invalid-flame', finish: 'bogus', livery: 'bogus' },
+        },
+        ghosts: {
+          touge: [null, 'corrupt', { t: 0, x: 1, y: 0, z: 2, h: 0, sl: 0, p: 0 }],
+        },
+      }),
+    );
+    const s = new GameStorage(mem);
+    expect(s.getCustomization('hachi-k').flameColor).toBe('cyan');
+    expect(s.getCustomization('hachi-k').finish).toBe('gloss');
+    expect(s.getCustomization('hachi-k').livery).toBe('panda');
+    const ghost = s.getGhost('touge');
+    expect(ghost).toHaveLength(1);
+    expect(ghost![0].t).toBe(0);
+  });
 });

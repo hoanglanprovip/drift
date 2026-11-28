@@ -23,6 +23,67 @@ export interface PersistedData {
 
 const VALID_MAPS: ReadonlySet<string> = new Set(['touge', 'wangan', 'ebisu', 'dockyard']);
 const VALID_CARS: ReadonlySet<string> = new Set(['hachi-k', 'kuro-r', 'shiro-s', 'raiden-g']);
+const VALID_FINISHES: ReadonlySet<string> = new Set(['gloss', 'metallic', 'matte']);
+const VALID_LIVERIES: ReadonlySet<string> = new Set(['solid', 'stripes', 'panda', 'kanjo', 'sunset']);
+const VALID_SPOILERS: ReadonlySet<string> = new Set(['stock', 'ducktail', 'gt', 'chassis']);
+const VALID_BODYKITS: ReadonlySet<string> = new Set(['stock', 'street', 'widebody']);
+const VALID_RIMS: ReadonlySet<string> = new Set(['star5', 'dish6', 'mesh', 'turbofan']);
+const VALID_FLAMES: ReadonlySet<string> = new Set(['cyan', 'violet', 'sakura', 'gold', 'emerald']);
+
+function isValidGhostFrame(raw: unknown): raw is GhostFrame {
+  if (!raw || typeof raw !== 'object') return false;
+  const f = raw as Record<string, unknown>;
+  return (
+    typeof f.t === 'number' &&
+    Number.isFinite(f.t) &&
+    typeof f.x === 'number' &&
+    Number.isFinite(f.x) &&
+    typeof f.y === 'number' &&
+    Number.isFinite(f.y) &&
+    typeof f.z === 'number' &&
+    Number.isFinite(f.z) &&
+    typeof f.h === 'number' &&
+    Number.isFinite(f.h) &&
+    typeof f.sl === 'number' &&
+    Number.isFinite(f.sl) &&
+    typeof f.p === 'number' &&
+    Number.isFinite(f.p)
+  );
+}
+
+function sanitizeCustomization(
+  carId: CarModelId,
+  raw: Partial<CarCustomization> | undefined,
+): CarCustomization {
+  const def = createDefaultCustomization(carId);
+  if (!raw || typeof raw !== 'object') return def;
+  return {
+    bodyColor: typeof raw.bodyColor === 'string' && raw.bodyColor.length > 0 ? raw.bodyColor : def.bodyColor,
+    finish: typeof raw.finish === 'string' && VALID_FINISHES.has(raw.finish) ? raw.finish : def.finish,
+    livery: typeof raw.livery === 'string' && VALID_LIVERIES.has(raw.livery) ? raw.livery : def.livery,
+    spoiler: typeof raw.spoiler === 'string' && VALID_SPOILERS.has(raw.spoiler) ? raw.spoiler : def.spoiler,
+    bodykit: typeof raw.bodykit === 'string' && VALID_BODYKITS.has(raw.bodykit) ? raw.bodykit : def.bodykit,
+    rimStyle: typeof raw.rimStyle === 'string' && VALID_RIMS.has(raw.rimStyle) ? raw.rimStyle : def.rimStyle,
+    rimColor: typeof raw.rimColor === 'string' && raw.rimColor.length > 0 ? raw.rimColor : def.rimColor,
+    rideHeight:
+      typeof raw.rideHeight === 'number' && Number.isFinite(raw.rideHeight)
+        ? Math.max(0, Math.min(0.11, raw.rideHeight))
+        : def.rideHeight,
+    camberDeg:
+      typeof raw.camberDeg === 'number' && Number.isFinite(raw.camberDeg)
+        ? Math.max(0, Math.min(10, raw.camberDeg))
+        : def.camberDeg,
+    underglowColor:
+      raw.underglowColor === null || typeof raw.underglowColor === 'string'
+        ? raw.underglowColor
+        : def.underglowColor,
+    flameColor:
+      typeof raw.flameColor === 'string' && VALID_FLAMES.has(raw.flameColor)
+        ? raw.flameColor
+        : def.flameColor,
+    tuning: clampTuning(raw.tuning, def.tuning),
+  };
+}
 
 function createEmptyData(): PersistedData {
   return {
@@ -94,8 +155,11 @@ export class GameStorage {
       }
       if (parsed.ghosts && typeof parsed.ghosts === 'object') {
         for (const [k, frames] of Object.entries(parsed.ghosts)) {
-          if (VALID_MAPS.has(k) && Array.isArray(frames) && frames.length > 0) {
-            base.ghosts[k as MapId] = frames;
+          if (VALID_MAPS.has(k) && Array.isArray(frames)) {
+            const cleanFrames = frames.filter(isValidGhostFrame);
+            if (cleanFrames.length > 0) {
+              base.ghosts[k as MapId] = cleanFrames;
+            }
           }
         }
       }
@@ -103,12 +167,7 @@ export class GameStorage {
         for (const [k, custom] of Object.entries(parsed.customizations)) {
           if (VALID_CARS.has(k) && custom && typeof custom === 'object') {
             const carId = k as CarModelId;
-            const def = createDefaultCustomization(carId);
-            base.customizations[carId] = {
-              ...def,
-              ...custom,
-              tuning: clampTuning(custom.tuning, def.tuning),
-            };
+            base.customizations[carId] = sanitizeCustomization(carId, custom);
           }
         }
       }

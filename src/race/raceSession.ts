@@ -53,7 +53,7 @@ export interface RaceSessionOptions {
   onFinish?: (result: RaceFinishResult) => void;
 }
 
-const COUNTDOWN_TOTAL_SEC = 2.7;
+const COUNTDOWN_TOTAL_SEC = 2.55;
 const MAX_RAW_DT_SEC = 0.05;
 
 export class RaceSessionController {
@@ -143,6 +143,7 @@ export class RaceSessionController {
   }
 
   restart(): void {
+    this.sound?.stopDriving();
     const spawn = this.getSpawnPoint();
     this.physicsState = createInitialPhysicsState(spawn);
     this.lapTracker = createLapTracker(this.mapDef.laps);
@@ -311,7 +312,8 @@ export class RaceSessionController {
       const raceTimeMs = Math.round(this.raceTimeSec * 1000);
       const lapRes = updateLapTracker(this.lapTracker, s, raceTimeMs);
 
-      const totalProgress = this.lapTracker.lapTimesMs.length + s;
+      const safeS = !this.lapTracker.passedCp1 && s > 0.85 ? 0 : s;
+      const totalProgress = this.lapTracker.lapTimesMs.length + safeS;
       this.ghostRecorder.sample(
         this.raceTimeSec,
         {
@@ -366,7 +368,7 @@ export class RaceSessionController {
       this.playerCar.root.rotation.y = st.heading;
       this.playerCar.root.rotation.x = -Math.asin(Math.max(-0.35, Math.min(0.35, sample.ty)));
       this.playerCar.root.rotation.z =
-        st.trackBank + Math.max(-0.09, Math.min(0.09, st.slipAngle * 0.11));
+        -st.trackBank + Math.max(-0.09, Math.min(0.09, st.slipAngle * 0.11));
 
       this.playerCar.update({
         wheelSpinRad: st.wheelSpinRad,
@@ -402,7 +404,8 @@ export class RaceSessionController {
   getTelemetry(): RaceTelemetry {
     const st = this.physicsState;
     const s = this.track.samples[st.splineIndex].s;
-    const totalProgress = this.lapTracker.lapTimesMs.length + s;
+    const safeS = !this.lapTracker.passedCp1 && s > 0.85 ? 0 : s;
+    const totalProgress = this.lapTracker.lapTimesMs.length + safeS;
     const splitDeltaMs =
       this.phase === 'racing'
         ? computeSplitDeltaMs(this.pbGhostFrames, totalProgress, this.raceTimeSec)
@@ -410,7 +413,7 @@ export class RaceSessionController {
 
     return {
       phase: this.phase,
-      countdownValue: Math.max(0, Math.ceil(this.countdownTimer / 0.85)),
+      countdownValue: Math.min(3, Math.max(0, Math.ceil(this.countdownTimer / 0.85))),
       raceTimeMs: Math.round(this.raceTimeSec * 1000),
       currentLap: this.lapTracker.currentLap,
       totalLaps: this.lapTracker.totalLaps,
