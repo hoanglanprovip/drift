@@ -1,0 +1,328 @@
+import {
+  CAR_CATALOG,
+  FLAME_COLORS,
+  JDM_PAINT_PRESETS,
+  UNDERGLOW_PRESETS,
+} from '../cars/carCatalog';
+import type { MapDefinition } from '../tracks/maps';
+import type {
+  BodykitStyle,
+  CarCustomization,
+  CarModelId,
+  FlameColorId,
+  LiveryStyle,
+  PaintFinish,
+  RimStyle,
+  SpoilerStyle,
+} from '../types/game';
+
+export interface GarageViewParams {
+  mapDef: MapDefinition;
+  selectedCarId: CarModelId;
+  customization: CarCustomization;
+  activeTab: 'visual' | 'tuning';
+  onTabChange: (tab: 'visual' | 'tuning') => void;
+  onSelectCar: (id: CarModelId) => void;
+  onChangeCustomization: (next: CarCustomization) => void;
+  onResetCustomization: () => void;
+  onBackToMaps: () => void;
+  onStartRace: () => void;
+}
+
+const FINISH_OPTIONS: Array<{ id: PaintFinish; label: string }> = [
+  { id: 'gloss', label: 'Bóng' },
+  { id: 'metallic', label: 'Ánh kim' },
+  { id: 'matte', label: 'Nhám' },
+];
+
+const LIVERY_OPTIONS: Array<{ id: LiveryStyle; label: string }> = [
+  { id: 'solid', label: 'Trơn' },
+  { id: 'stripes', label: 'Sọc Đua' },
+  { id: 'panda', label: 'Panda 2 Màu' },
+  { id: 'kanjo', label: 'Kanjo Số Đua' },
+  { id: 'sunset', label: 'Hoàng Hôn' },
+];
+
+const SPOILER_OPTIONS: Array<{ id: SpoilerStyle; label: string }> = [
+  { id: 'stock', label: 'Zin' },
+  { id: 'ducktail', label: 'Ducktail' },
+  { id: 'gt', label: 'Cánh GT' },
+  { id: 'chassis', label: 'Cánh Đua Lớn' },
+];
+
+const BODYKIT_OPTIONS: Array<{ id: BodykitStyle; label: string }> = [
+  { id: 'stock', label: 'Zin' },
+  { id: 'street', label: 'Lip Thể Thao' },
+  { id: 'widebody', label: 'Widebody' },
+];
+
+const RIM_OPTIONS: Array<{ id: RimStyle; label: string }> = [
+  { id: 'star5', label: '5 Chấu' },
+  { id: 'dish6', label: '6 Chấu Sâu' },
+  { id: 'mesh', label: 'Lưới Mesh' },
+  { id: 'turbofan', label: 'Turbofan' },
+];
+
+const RIM_COLOR_PRESETS = ['#e2e8f0', '#1f2937', '#d4af37', '#f97316', '#38bdf8', '#ef4444'];
+
+export function renderGarageView(container: HTMLElement, params: GarageViewParams): void {
+  const { customization: c, activeTab } = params;
+  const scrollPrev = container.querySelector<HTMLElement>('.garage-body')?.scrollTop ?? 0;
+
+  const carCards = CAR_CATALOG.map(
+    (car) => `
+      <div class="car-card ${car.id === params.selectedCarId ? 'active' : ''}" data-car-id="${car.id}">
+        <div class="car-card-name">
+          <span>${car.name}</span>
+          <span class="car-tag">#${car.numberPlate}</span>
+        </div>
+        <div class="car-card-sub">${car.subtitle}</div>
+        <div class="car-card-sub" style="color:var(--cyan);margin-top:4px">★ ${car.archetype}</div>
+      </div>
+    `,
+  ).join('');
+
+  const visualHtml = `
+    <div>
+      <div class="custom-group-title">
+        <span>Màu sơn thân xe</span>
+        <input type="color" id="input-body-color" value="${c.bodyColor}" title="Chọn màu tùy ý" style="width:26px;height:18px;border:none;background:none;cursor:pointer" />
+      </div>
+      <div class="swatch-grid">
+        ${JDM_PAINT_PRESETS.map(
+          (p) =>
+            `<button class="swatch ${c.bodyColor.toLowerCase() === p.hex.toLowerCase() ? 'active' : ''}" style="background:${p.hex}" title="${p.name}" data-paint="${p.hex}"></button>`,
+        ).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="custom-group-title"><span>Chất liệu sơn</span></div>
+      <div class="pill-row">
+        ${FINISH_OPTIONS.map(
+          (o) => `<button class="pill ${c.finish === o.id ? 'active' : ''}" data-finish="${o.id}">${o.label}</button>`,
+        ).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="custom-group-title"><span>Tem xe (Livery)</span></div>
+      <div class="pill-row">
+        ${LIVERY_OPTIONS.map(
+          (o) => `<button class="pill ${c.livery === o.id ? 'active' : ''}" data-livery="${o.id}">${o.label}</button>`,
+        ).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="custom-group-title"><span>Cánh gió sau (Spoiler)</span></div>
+      <div class="pill-row">
+        ${SPOILER_OPTIONS.map(
+          (o) => `<button class="pill ${c.spoiler === o.id ? 'active' : ''}" data-spoiler="${o.id}">${o.label}</button>`,
+        ).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="custom-group-title"><span>Bộ Bodykit</span></div>
+      <div class="pill-row">
+        ${BODYKIT_OPTIONS.map(
+          (o) => `<button class="pill ${c.bodykit === o.id ? 'active' : ''}" data-bodykit="${o.id}">${o.label}</button>`,
+        ).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="custom-group-title"><span>Kiểu Mâm & Màu Mâm</span></div>
+      <div class="pill-row" style="margin-bottom:8px">
+        ${RIM_OPTIONS.map(
+          (o) => `<button class="pill ${c.rimStyle === o.id ? 'active' : ''}" data-rim="${o.id}">${o.label}</button>`,
+        ).join('')}
+      </div>
+      <div class="swatch-grid">
+        ${RIM_COLOR_PRESETS.map(
+          (hex) =>
+            `<button class="swatch ${c.rimColor.toLowerCase() === hex.toLowerCase() ? 'active' : ''}" style="background:${hex}" data-rim-color="${hex}"></button>`,
+        ).join('')}
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <div class="custom-group-title"><span>Hạ gầm (Stance)</span><span class="mono">${Math.round(c.rideHeight * 100)} mm</span></div>
+      <input type="range" id="slider-ride" min="0" max="0.10" step="0.01" value="${c.rideHeight}" />
+    </div>
+
+    <div class="slider-row">
+      <div class="custom-group-title"><span>Góc nghiêng bánh (Camber)</span><span class="mono">-${c.camberDeg}°</span></div>
+      <input type="range" id="slider-camber" min="0" max="10" step="1" value="${c.camberDeg}" />
+    </div>
+
+    <div>
+      <div class="custom-group-title"><span>Đèn gầm Neon</span></div>
+      <div class="swatch-grid" style="grid-template-columns:repeat(8,1fr)">
+        ${UNDERGLOW_PRESETS.map((u) => {
+          const isActive = (u.hex ?? '') === (c.underglowColor ?? '');
+          return `<button class="swatch ${u.hex ? '' : 'swatch-off'} ${isActive ? 'active' : ''}" style="${u.hex ? `background:${u.hex}` : ''}" title="${u.name}" data-underglow="${u.hex ?? ''}"></button>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="custom-group-title"><span>Màu lửa pô N2O</span></div>
+      <div class="pill-row">
+        ${(Object.keys(FLAME_COLORS) as FlameColorId[])
+          .map(
+            (fid) =>
+              `<button class="pill ${c.flameColor === fid ? 'active' : ''}" data-flame="${fid}">${FLAME_COLORS[fid].name}</button>`,
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+
+  const fmtPct = (v: number) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
+
+  const tuningHtml = `
+    <div class="tuning-note">
+      <strong>Cân bằng Time Attack:</strong> Tất cả xe và setup đều giữ nguyên tốc độ tối đa (<strong>216 / 279 / 310 km/h CWW</strong>) và tốc độ nạp N2O để mọi kỷ lục đều công bằng tuyệt đối. Ba thanh dưới đây chỉ tinh chỉnh cảm giác tay lái theo phong cách của bạn.
+    </div>
+
+    <div class="slider-row">
+      <div class="custom-group-title">
+        <span>Độ nhạy vào Drift</span>
+        <span class="mono" style="color:var(--cyan)">${fmtPct(c.tuning.driftSensitivity)}</span>
+      </div>
+      <input type="range" id="tune-sens" min="-1" max="1" step="0.05" value="${c.tuning.driftSensitivity}" />
+      <div class="map-meta"><span>Êm tuyến tính</span><span>Vẩy đuôi cực gắt</span></div>
+    </div>
+
+    <div class="slider-row">
+      <div class="custom-group-title">
+        <span>Lực kéo mũi thoát cua</span>
+        <span class="mono" style="color:var(--cyan)">${fmtPct(c.tuning.counterSteerSnap)}</span>
+      </div>
+      <input type="range" id="tune-snap" min="-1" max="1" step="0.05" value="${c.tuning.counterSteerSnap}" />
+      <div class="map-meta"><span>Trả mượt dài</span><span>Giật thẳng siêu nhanh</span></div>
+    </div>
+
+    <div class="slider-row">
+      <div class="custom-group-title">
+        <span>Độ gắt góc cua Drift</span>
+        <span class="mono" style="color:var(--cyan)">${fmtPct(c.tuning.driftTightness)}</span>
+      </div>
+      <input type="range" id="tune-tight" min="-1" max="1" step="0.05" value="${c.tuning.driftTightness}" />
+      <div class="map-meta"><span>Cua rộng giữ tốc</span><span>Cắt sát đỉnh cua</span></div>
+    </div>
+  `;
+
+  container.innerHTML = `
+    <div class="garage-shell">
+      <div class="garage-topbar">
+        <button class="btn btn-sm" id="btn-back-maps">← Đổi Map</button>
+        <div class="garage-map-pill">
+          <span style="color:var(--text-dim)">Đường đua:</span>
+          <strong style="color:var(--cyan)">${params.mapDef.name}</strong>
+          <span style="color:var(--text-dim)">(${params.mapDef.laps} vòng)</span>
+        </div>
+        <div style="width:90px"></div>
+      </div>
+
+      <div class="garage-car-list">${carCards}</div>
+
+      <div class="garage-orbit-hint">Giữ chuột kéo ở giữa để xoay 360° ngắm xe</div>
+
+      <div class="garage-panel">
+        <div class="garage-tabs">
+          <button class="garage-tab ${activeTab === 'visual' ? 'active' : ''}" data-tab="visual">Ngoại hình</button>
+          <button class="garage-tab ${activeTab === 'tuning' ? 'active' : ''}" data-tab="tuning">Setup Lái</button>
+        </div>
+        <div class="garage-body">${activeTab === 'visual' ? visualHtml : tuningHtml}</div>
+        <div class="garage-actions">
+          <button class="btn btn-sm" id="btn-reset-car" title="Khôi phục mặc định của xe này">Mặc định</button>
+          <button class="btn btn-accent" id="btn-start-race" style="flex:1">BẮT ĐẦU ĐUA 🏁</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const bodyEl = container.querySelector<HTMLElement>('.garage-body');
+  if (bodyEl) bodyEl.scrollTop = scrollPrev;
+
+  const update = (patch: Partial<CarCustomization>) => {
+    params.onChangeCustomization({
+      ...c,
+      ...patch,
+      tuning: { ...c.tuning, ...(patch.tuning ?? {}) },
+    });
+  };
+
+  container.querySelector('#btn-back-maps')?.addEventListener('click', params.onBackToMaps);
+  container.querySelector('#btn-reset-car')?.addEventListener('click', params.onResetCustomization);
+  container.querySelector('#btn-start-race')?.addEventListener('click', params.onStartRace);
+
+  container.querySelectorAll<HTMLElement>('.car-card').forEach((el) => {
+    el.addEventListener('click', () => params.onSelectCar(el.dataset.carId as CarModelId));
+  });
+
+  container.querySelectorAll<HTMLElement>('.garage-tab').forEach((el) => {
+    el.addEventListener('click', () =>
+      params.onTabChange(el.dataset.tab as 'visual' | 'tuning'),
+    );
+  });
+
+  container.querySelectorAll<HTMLElement>('[data-paint]').forEach((el) => {
+    el.addEventListener('click', () => update({ bodyColor: el.dataset.paint! }));
+  });
+  container.querySelector<HTMLInputElement>('#input-body-color')?.addEventListener('input', (e) => {
+    update({ bodyColor: (e.target as HTMLInputElement).value });
+  });
+  container.querySelectorAll<HTMLElement>('[data-finish]').forEach((el) => {
+    el.addEventListener('click', () => update({ finish: el.dataset.finish as PaintFinish }));
+  });
+  container.querySelectorAll<HTMLElement>('[data-livery]').forEach((el) => {
+    el.addEventListener('click', () => update({ livery: el.dataset.livery as LiveryStyle }));
+  });
+  container.querySelectorAll<HTMLElement>('[data-spoiler]').forEach((el) => {
+    el.addEventListener('click', () => update({ spoiler: el.dataset.spoiler as SpoilerStyle }));
+  });
+  container.querySelectorAll<HTMLElement>('[data-bodykit]').forEach((el) => {
+    el.addEventListener('click', () => update({ bodykit: el.dataset.bodykit as BodykitStyle }));
+  });
+  container.querySelectorAll<HTMLElement>('[data-rim]').forEach((el) => {
+    el.addEventListener('click', () => update({ rimStyle: el.dataset.rim as RimStyle }));
+  });
+  container.querySelectorAll<HTMLElement>('[data-rim-color]').forEach((el) => {
+    el.addEventListener('click', () => update({ rimColor: el.dataset.rimColor! }));
+  });
+  container.querySelectorAll<HTMLElement>('[data-underglow]').forEach((el) => {
+    el.addEventListener('click', () =>
+      update({ underglowColor: el.dataset.underglow ? el.dataset.underglow : null }),
+    );
+  });
+  container.querySelectorAll<HTMLElement>('[data-flame]').forEach((el) => {
+    el.addEventListener('click', () => update({ flameColor: el.dataset.flame as FlameColorId }));
+  });
+
+  container.querySelector<HTMLInputElement>('#slider-ride')?.addEventListener('input', (e) => {
+    update({ rideHeight: parseFloat((e.target as HTMLInputElement).value) });
+  });
+  container.querySelector<HTMLInputElement>('#slider-camber')?.addEventListener('input', (e) => {
+    update({ camberDeg: parseInt((e.target as HTMLInputElement).value, 10) });
+  });
+
+  container.querySelector<HTMLInputElement>('#tune-sens')?.addEventListener('input', (e) => {
+    update({
+      tuning: { ...c.tuning, driftSensitivity: parseFloat((e.target as HTMLInputElement).value) },
+    });
+  });
+  container.querySelector<HTMLInputElement>('#tune-snap')?.addEventListener('input', (e) => {
+    update({
+      tuning: { ...c.tuning, counterSteerSnap: parseFloat((e.target as HTMLInputElement).value) },
+    });
+  });
+  container.querySelector<HTMLInputElement>('#tune-tight')?.addEventListener('input', (e) => {
+    update({
+      tuning: { ...c.tuning, driftTightness: parseFloat((e.target as HTMLInputElement).value) },
+    });
+  });
+}
