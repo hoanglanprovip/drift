@@ -593,6 +593,7 @@ export function buildJdmCar(
 
   // Materials (Physical Clearcoat Car Paint + Reflective Automotive Glass)
   let bodyMat: THREE.Material;
+  let bodySolidMat: THREE.Material;
   let glassMat: THREE.Material;
   let trimMat: THREE.Material;
   let carbonMat: THREE.Material;
@@ -613,6 +614,7 @@ export function buildJdmCar(
         depthWrite: false,
       }),
     );
+    bodySolidMat = bodyMat;
     glassMat = trackMat(
       new THREE.MeshBasicMaterial({
         color: '#cffafe',
@@ -645,6 +647,16 @@ export function buildJdmCar(
       new THREE.MeshPhysicalMaterial({
         map: liveryTex,
         color: 0xffffff,
+        roughness,
+        metalness,
+        clearcoat,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 1.35,
+      }),
+    );
+    bodySolidMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: custom.bodyColor,
         roughness,
         metalness,
         clearcoat,
@@ -756,53 +768,53 @@ export function buildJdmCar(
   roofMesh.castShadow = !isGhost;
   chassis.add(cabinMesh, roofMesh);
 
-  // Sculpted interior silhouette (twin bucket seats + dashboard + steering wheel visible through tinted glass!)
+  // Sculpted interior silhouette (sits cleanly below all 4 rooflines, zero roof poke!)
   if (!isGhost) {
-    const seatGeo = trackGeo(new THREE.CapsuleGeometry(0.17, 0.34, 6, 10));
-    for (const sx of [-0.34, 0.34]) {
+    const seatGeo = trackGeo(new THREE.CapsuleGeometry(0.14, 0.24, 6, 10));
+    for (const sx of [-0.32, 0.32]) {
       const seat = new THREE.Mesh(seatGeo, interiorMat);
-      seat.position.set(sx, 0.88, -0.22);
-      seat.rotation.x = -0.22;
-      seat.scale.set(1.15, 1.0, 0.72);
+      seat.position.set(sx, 0.72, -0.22);
+      seat.rotation.x = -0.2;
+      seat.scale.set(1.1, 0.85, 0.72);
       chassis.add(seat);
     }
     const dash = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.14, 0.18, 1.12, 10)),
+      trackGeo(new THREE.CylinderGeometry(0.12, 0.16, 1.06, 10)),
       interiorMat,
     );
     dash.rotation.z = Math.PI / 2;
-    dash.position.set(0, 0.82, 0.44);
+    dash.position.set(0, 0.74, 0.42);
     const wheelRing = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.13, 0.018, 8, 16)),
+      trackGeo(new THREE.TorusGeometry(0.12, 0.017, 8, 16)),
       interiorMat,
     );
-    wheelRing.position.set(-0.33, 0.9, 0.24); // JDM Right-Hand Drive!
+    wheelRing.position.set(-0.32, 0.82, 0.22); // JDM Right-Hand Drive!
     wheelRing.rotation.x = -0.3;
     chassis.add(dash, wheelRing);
   }
 
-  // Dark concave wheel-well liners tucked behind tires so cutouts look solid & deep
-  const wellGeo = trackGeo(new THREE.CylinderGeometry(0.39, 0.39, 0.34, 16, 1, false, 0, Math.PI));
+  // Dark wheelhouse inner backing tucked cleanly inside the fenders (never clips through tire or fender!)
+  const wellGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.2, 16, 1, false, 0, Math.PI));
   wellGeo.rotateZ(Math.PI / 2);
   wellGeo.rotateX(-Math.PI / 2);
   for (const wz of [bp.wheelbaseZFront, bp.wheelbaseZRear]) {
     for (const side of [-1, 1]) {
       const liner = new THREE.Mesh(wellGeo, trimMat);
-      liner.position.set(side * (bp.wheelTrackX - 0.04), 0.36 - bodyDrop, wz);
+      liner.position.set(side * (bp.wheelTrackX - 0.16), 0.34 - bodyDrop, wz);
       chassis.add(liner);
     }
   }
 
-  // Aerodynamic teardrop side mirrors on angled stalks
-  const mirrorHousingGeo = trackGeo(new THREE.SphereGeometry(0.085, 12, 8));
-  mirrorHousingGeo.scale(1.25, 0.72, 1.15);
-  const stalkGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.024, 0.12, 8));
+  // Aerodynamic teardrop side mirrors in solid body paint (no racing stripes on mirrors)
+  const mirrorHousingGeo = trackGeo(new THREE.SphereGeometry(0.08, 12, 8));
+  mirrorHousingGeo.scale(1.22, 0.7, 1.12);
+  const stalkGeo = trackGeo(new THREE.CylinderGeometry(0.016, 0.022, 0.11, 8));
   const midSt = bp.stations[5];
   for (const s of [-1, 1]) {
-    const mirror = new THREE.Mesh(mirrorHousingGeo, bodyMat);
-    mirror.position.set(s * (midSt.halfWidth + 0.06), midSt.beltY + 0.12, 0.56);
+    const mirror = new THREE.Mesh(mirrorHousingGeo, bodySolidMat);
+    mirror.position.set(s * (midSt.halfWidth + 0.055), midSt.beltY + 0.11, 0.56);
     const stalk = new THREE.Mesh(stalkGeo, trimMat);
-    stalk.position.set(s * (midSt.halfWidth - 0.01), midSt.beltY + 0.07, 0.56);
+    stalk.position.set(s * (midSt.halfWidth - 0.01), midSt.beltY + 0.06, 0.56);
     stalk.rotation.z = s * -0.55;
     chassis.add(mirror, stalk);
   }
@@ -833,27 +845,27 @@ export function buildJdmCar(
   headlightsGroup.name = 'headlights';
   chassis.add(headlightsGroup);
 
-  const hlX = frontSt.halfWidth * 0.76;
-  const projectorGeo = trackGeo(new THREE.SphereGeometry(0.055, 12, 10));
-  const housingGeo = trackGeo(new THREE.SphereGeometry(0.14, 14, 10));
-  housingGeo.scale(1.45, 0.55, 0.9);
+  const hlX = frontSt.halfWidth * 0.72;
+  const projectorGeo = trackGeo(new THREE.SphereGeometry(0.052, 12, 10));
+  const housingGeo = trackGeo(new THREE.SphereGeometry(0.115, 14, 10));
+  housingGeo.scale(1.38, 0.5, 0.8);
 
   for (const s of [-1, 1]) {
     const pod = new THREE.Mesh(housingGeo, trimMat);
-    pod.position.set(s * hlX, bp.headlightY, frontSt.z - 0.05);
+    pod.position.set(s * hlX, bp.headlightY, frontSt.z - 0.085);
     pod.rotation.y = s * -0.28;
     const projOuter = new THREE.Mesh(projectorGeo, headlightMat);
-    projOuter.position.set(s * (hlX + 0.04), bp.headlightY, frontSt.z + 0.01);
+    projOuter.position.set(s * (hlX + 0.03), bp.headlightY, frontSt.z - 0.01);
     const projInner = new THREE.Mesh(projectorGeo, headlightMat);
-    projInner.scale.setScalar(0.82);
-    projInner.position.set(s * (hlX - 0.08), bp.headlightY - 0.005, frontSt.z + 0.032);
+    projInner.scale.setScalar(0.8);
+    projInner.position.set(s * (hlX - 0.075), bp.headlightY - 0.005, frontSt.z + 0.015);
     const drl = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.014, 0.22, 4, 8)),
+      trackGeo(new THREE.CapsuleGeometry(0.013, 0.2, 4, 8)),
       drlMat,
     );
     drl.rotation.z = Math.PI / 2 + s * 0.1;
     drl.rotation.y = s * -0.26;
-    drl.position.set(s * hlX, bp.headlightY - 0.042, frontSt.z + 0.036);
+    drl.position.set(s * hlX, bp.headlightY - 0.038, frontSt.z + 0.025);
     headlightsGroup.add(pod, projOuter, projInner, drl);
   }
 
@@ -1079,13 +1091,13 @@ export function buildJdmCar(
 
   if (custom.bodykit !== 'stock') {
     const isWide = custom.bodykit === 'widebody';
-    // Curved front carbon chin splitter
+    // Curved front carbon chin splitter mounted flush beneath the curved bumper nose
     const splitter = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(frontSt.halfWidth + (isWide ? 0.22 : 0.14), frontSt.halfWidth + (isWide ? 0.24 : 0.15), 0.045, 20, 1, false, -Math.PI * 0.5, Math.PI)),
+      trackGeo(new THREE.CylinderGeometry(frontSt.halfWidth + (isWide ? 0.18 : 0.11), frontSt.halfWidth + (isWide ? 0.2 : 0.12), 0.055, 20, 1, false, -Math.PI * 0.5, Math.PI)),
       carbonMat,
     );
-    splitter.scale.set(1, 1, 0.55);
-    splitter.position.set(0, 0.2, frontSt.z - 0.25);
+    splitter.scale.set(1, 1, 0.52);
+    splitter.position.set(0, 0.225, frontSt.z - 0.16);
     bodykitGroup.add(splitter);
 
     // Sleek aero side skirts
@@ -1093,7 +1105,7 @@ export function buildJdmCar(
     skirtGeo.rotateX(Math.PI / 2);
     for (const s of [-1, 1]) {
       const skirt = new THREE.Mesh(skirtGeo, carbonMat);
-      skirt.position.set(s * (bp.stations[4].halfWidth + (isWide ? 0.08 : 0.02)), 0.2, 0.02);
+      skirt.position.set(s * (bp.stations[4].halfWidth + (isWide ? 0.08 : 0.02)), 0.21, 0.02);
       bodykitGroup.add(skirt);
     }
 
@@ -1112,14 +1124,14 @@ export function buildJdmCar(
       bodykitGroup.add(fin);
     }
 
-    // Curved half-torus widebody fender arch flares hugging all 4 wheel wells!
+    // Curved solid-painted widebody fender arch flares with generous clearance for lowered camber stance
     if (isWide) {
-      const archGeo = trackGeo(new THREE.TorusGeometry(0.41, 0.055, 8, 20, Math.PI));
+      const archGeo = trackGeo(new THREE.TorusGeometry(0.435, 0.052, 8, 22, Math.PI));
       archGeo.rotateY(Math.PI / 2);
       for (const wz of [bp.wheelbaseZFront, bp.wheelbaseZRear]) {
         for (const s of [-1, 1]) {
-          const arch = new THREE.Mesh(archGeo, bodyMat);
-          arch.position.set(s * (bp.wheelTrackX + 0.13), 0.36 - bodyDrop, wz);
+          const arch = new THREE.Mesh(archGeo, bodySolidMat);
+          arch.position.set(s * (bp.wheelTrackX + 0.16), 0.39 - bodyDrop, wz);
           bodykitGroup.add(arch);
         }
       }

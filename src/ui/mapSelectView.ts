@@ -24,8 +24,8 @@ export function renderMapSelectView(container: HTMLElement, params: MapSelectPar
     return `
       <div class="map-tile ${selected ? 'selected' : ''}" data-map-id="${mapDef.id}">
         <div class="map-tile-head">
-          <div class="map-tile-title">${mapDef.name}</div>
           <span class="map-tile-jp">${mapDef.jpLabel}</span>
+          <div class="map-tile-title">${mapDef.name}</div>
         </div>
         <div class="map-tile-svg">
           <svg width="136" height="56" viewBox="0 0 136 56">

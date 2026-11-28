@@ -259,6 +259,30 @@ function buildRibbonGeometry(
   return geo;
 }
 
+function evalTerrainHeight(
+  vx: number,
+  vz: number,
+  proj: ReturnType<typeof projectToTrack>,
+  isMountain: boolean,
+  minTrackY: number,
+): number {
+  const dist = Math.sqrt(proj.distSq);
+  const roadClear = proj.halfWidth + 10;
+  const hillWave =
+    (Math.sin(vx * 0.0085) * Math.cos(vz * 0.0085) * 24 +
+      Math.sin(vx * 0.019 + vz * 0.015) * 11 +
+      Math.cos(vx * 0.004 - vz * 0.005) * 32) *
+    (isMountain ? 1.15 : 0.45);
+
+  if (dist <= roadClear) {
+    return proj.y - 2.2;
+  }
+  const blend = Math.min(1, (dist - roadClear) / 75);
+  const smooth = blend * blend * (3 - 2 * blend);
+  const targetHill = Math.max(minTrackY - 10, proj.y - 2 + Math.max(0, hillWave) * (0.4 + smooth));
+  return (proj.y - 2.2) * (1 - smooth) + targetHill * smooth;
+}
+
 /**
  * Builds undulating organic 3D mountain/hill terrain surrounding the track,
  * smoothly sculpted beneath the road ribbon so terrain never pokes through asphalt.
@@ -302,25 +326,7 @@ function buildOrganicTerrain(
     const vx = pos.getX(i);
     const vz = pos.getZ(i);
     const proj = projectToTrack(track, vx, vz);
-    const dist = Math.sqrt(proj.distSq);
-    const roadClear = proj.halfWidth + 10;
-
-    // Gentle organic rolling waves outside road corridor
-    const hillWave =
-      (Math.sin(vx * 0.0085) * Math.cos(vz * 0.0085) * 24 +
-        Math.sin(vx * 0.019 + vz * 0.015) * 11 +
-        Math.cos(vx * 0.004 - vz * 0.005) * 32) *
-      (isMountain ? 1.15 : 0.45);
-
-    let y: number;
-    if (dist <= roadClear) {
-      y = proj.y - 2.2;
-    } else {
-      const blend = Math.min(1, (dist - roadClear) / 75);
-      const smooth = blend * blend * (3 - 2 * blend);
-      const targetHill = Math.max(minTrackY - 10, proj.y - 2 + Math.max(0, hillWave) * (0.4 + smooth));
-      y = (proj.y - 2.2) * (1 - smooth) + targetHill * smooth;
-    }
+    const y = evalTerrainHeight(vx, vz, proj, isMountain, minTrackY);
 
     pos.setY(i, y);
     const hT = Math.max(0, Math.min(1, (y - minTrackY) / 48));
@@ -737,24 +743,26 @@ function addRichBiomeScenery(
   if (mapDef.theme === 'sakura' || mapDef.theme === 'autumn') {
     const palette =
       mapDef.theme === 'sakura'
-        ? ['#f9a8d4', '#fbcfe8', '#f472b6', '#4d8a55', '#3b7346']
+        ? ['#fbcfe8', '#fda4af', '#f9a8d4', '#529c5c', '#3d7d4a']
         : ['#dc2626', '#ea580c', '#eab308', '#b45309', '#3f6a40'];
+    const minTrackY = Math.min(...track.samples.map((s) => s.y));
 
     const trees: Array<{ x: number; y: number; z: number; scale: number; colorIdx: number }> = [];
     for (let i = 0; i < track.samples.length; i += 3) {
       const s = track.samples[i];
       for (const side of [-1, 1]) {
-        const dist = s.width * 0.5 + 6.5 + rand(i * 5 + side) * 32;
+        const dist = s.width * 0.5 + 6.5 + rand(i * 5 + side) * 28;
         const tx = s.x + s.rx * side * dist;
         const tz = s.z + s.rz * side * dist;
         // Skip if too close to another segment of the winding mountain road
         const check = projectToTrack(track, tx, tz);
         if (Math.sqrt(check.distSq) < check.halfWidth + 4.5) continue;
+        const groundY = evalTerrainHeight(tx, tz, check, true, minTrackY);
         trees.push({
           x: tx,
-          y: check.y - 1.2,
+          y: groundY - 0.8,
           z: tz,
-          scale: 0.85 + rand(i * 7 + side) * 0.95,
+          scale: 0.85 + rand(i * 7 + side) * 0.9,
           colorIdx: Math.floor(rand(i * 11 + side) * palette.length),
         });
       }

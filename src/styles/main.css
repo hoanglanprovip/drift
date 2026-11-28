@@ -369,14 +369,13 @@ body {
 
 .map-tile-head {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .map-tile-title {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
@@ -388,6 +387,7 @@ body {
   font-size: 10px;
   color: var(--ink-soft);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .map-tile-svg {
