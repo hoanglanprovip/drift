@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FLAME_COLORS, getCarSpec } from './carCatalog';
+import { getLoadedCarTemplate } from './glbCarLoader';
 import { createLiveryTexture, createRadialGlowTexture } from './liveryCanvas';
 import type {
   BoostDisplayTier,
@@ -576,11 +577,362 @@ function buildForgedRimSpokes(
   return g;
 }
 
+function buildGlbCar(
+  carId: CarModelId,
+  template: THREE.Group,
+  custom: CarCustomization,
+  options?: { ghost?: boolean; headlightBeam?: boolean },
+): BuiltJdmCar {
+  const isGhost = options?.ghost ?? false;
+  const spec = getCarSpec(carId);
+  const root = new THREE.Group();
+  root.name = `jdm-car-${carId}`;
+
+  const ownedGeometries: THREE.BufferGeometry[] = [];
+  const ownedMaterials: THREE.Material[] = [];
+  const ownedTextures: THREE.Texture[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    ownedGeometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    ownedMaterials.push(m);
+    return m;
+  };
+
+  const roughness = custom.finish === 'matte' ? 0.56 : custom.finish === 'metallic' ? 0.16 : 0.1;
+  const metalness = custom.finish === 'metallic' ? 0.72 : custom.finish === 'matte' ? 0.16 : 0.25;
+  const clearcoat = custom.finish === 'matte' ? 0.14 : 1.0;
+
+  const ghostMat = isGhost
+    ? trackMat(new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.3, depthWrite: false }))
+    : null;
+
+  const paintPrimaryMat = isGhost
+    ? ghostMat!
+    : trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: custom.bodyColor,
+          roughness,
+          metalness,
+          clearcoat,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.6,
+          side: THREE.DoubleSide,
+        }),
+      );
+  const paintSecondaryMat = isGhost
+    ? ghostMat!
+    : trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: '#141822',
+          roughness: 0.24,
+          metalness: 0.48,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.1,
+          envMapIntensity: 1.4,
+          side: THREE.DoubleSide,
+        }),
+      );
+  const glassMat = isGhost
+    ? ghostMat!
+    : trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: '#0a101b',
+          roughness: 0.05,
+          metalness: 0.18,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03,
+          transparent: true,
+          opacity: 0.84,
+          envMapIntensity: 1.9,
+          side: THREE.DoubleSide,
+        }),
+      );
+  const rimMat = isGhost
+    ? ghostMat!
+    : trackMat(
+        new THREE.MeshStandardMaterial({
+          color: custom.rimColor,
+          roughness: 0.2,
+          metalness: 0.88,
+          envMapIntensity: 1.5,
+          side: THREE.DoubleSide,
+        }),
+      );
+  const tireMat = isGhost
+    ? ghostMat!
+    : trackMat(new THREE.MeshStandardMaterial({ color: '#17191f', roughness: 0.88, metalness: 0.04, side: THREE.DoubleSide }));
+  const chromeMat = isGhost
+    ? ghostMat!
+    : trackMat(new THREE.MeshStandardMaterial({ color: '#dde3ec', roughness: 0.12, metalness: 0.94, envMapIntensity: 1.65, side: THREE.DoubleSide }));
+  const trimMat = isGhost
+    ? ghostMat!
+    : trackMat(new THREE.MeshStandardMaterial({ color: '#14171f', roughness: 0.5, metalness: 0.28, side: THREE.DoubleSide }));
+  const caliperMat = isGhost
+    ? ghostMat!
+    : trackMat(new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.26, metalness: 0.45, side: THREE.DoubleSide }));
+  const headlightMat = isGhost
+    ? ghostMat!
+    : trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#ecfeff',
+          emissive: '#7ef2ff',
+          emissiveIntensity: 2.2,
+          roughness: 0.08,
+          side: THREE.DoubleSide,
+        }),
+      );
+  const taillightMat = isGhost
+    ? ghostMat!
+    : trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#ef4444',
+          emissive: '#dc2626',
+          emissiveIntensity: 1.9,
+          roughness: 0.14,
+          side: THREE.DoubleSide,
+        }),
+      );
+
+  const slotMaterials: Record<string, THREE.Material> = {
+    paint_primary: paintPrimaryMat,
+    paint_secondary: paintSecondaryMat,
+    glass: glassMat,
+    headlight: headlightMat,
+    taillight: taillightMat,
+    tire: tireMat,
+    rim_accent: rimMat,
+    rim_metal: chromeMat,
+    caliper: caliperMat,
+    chrome: chromeMat,
+    trim_dark: trimMat,
+  };
+
+  const cloned = template.clone(true);
+  cloned.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.castShadow = !isGhost;
+      obj.receiveShadow = !isGhost;
+      const origMat = obj.material;
+      if (Array.isArray(origMat)) {
+        obj.material = origMat.map((m) => slotMaterials[m.name] ?? trimMat);
+      } else if (origMat) {
+        obj.material = slotMaterials[origMat.name] ?? trimMat;
+      }
+    }
+  });
+
+  const bodyDrop = -Math.max(0, Math.min(0.06, custom.rideHeight * 0.6));
+  const chassis = new THREE.Group();
+  chassis.name = 'chassis';
+  chassis.position.y = bodyDrop;
+  root.add(chassis);
+
+  const wheelsGroup = new THREE.Group();
+  wheelsGroup.name = 'wheels';
+  root.add(wheelsGroup);
+
+  const steerPivots: THREE.Group[] = [];
+  const spinPivots: THREE.Group[] = [];
+  const camberRad = (Math.max(0, Math.min(10, custom.camberDeg)) * Math.PI) / 180;
+
+  // Move GLB children into animated chassis vs wheel steer/camber/spin pivots
+  const wheelNodeMeta: Record<string, { front: boolean; side: 1 | -1 }> = {
+    wheel_fl: { front: true, side: 1 },
+    wheel_fr: { front: true, side: -1 },
+    wheel_rl: { front: false, side: 1 },
+    wheel_rr: { front: false, side: -1 },
+  };
+
+  for (const child of [...cloned.children]) {
+    const meta = wheelNodeMeta[child.name];
+    if (meta) {
+      const steerPivot = new THREE.Group();
+      steerPivot.position.copy(child.position);
+      wheelsGroup.add(steerPivot);
+      if (meta.front) steerPivots.push(steerPivot);
+
+      const camberPivot = new THREE.Group();
+      camberPivot.rotation.z = meta.side * camberRad;
+      steerPivot.add(camberPivot);
+
+      const spinPivot = new THREE.Group();
+      camberPivot.add(spinPivot);
+      spinPivots.push(spinPivot);
+
+      child.position.set(0, 0, 0);
+      spinPivot.add(child);
+    } else {
+      chassis.add(child);
+    }
+  }
+
+  // Nitro exhaust flames positioned cleanly at rear quad diffuser
+  const flamesGroup = new THREE.Group();
+  flamesGroup.name = 'flames';
+  flamesGroup.position.set(0, 0.28, -2.35);
+  flamesGroup.visible = false;
+  chassis.add(flamesGroup);
+
+  const flamePalette = FLAME_COLORS[custom.flameColor] ?? FLAME_COLORS.cyan;
+  const outerFlameMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: flamePalette.outer,
+      transparent: true,
+      opacity: 0.86,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  const innerFlameMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: flamePalette.inner,
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  const outerConeGeo = trackGeo(new THREE.ConeGeometry(0.088, 1.0, 14));
+  outerConeGeo.rotateX(-Math.PI / 2);
+  outerConeGeo.translate(0, 0, -0.5);
+  const innerConeGeo = trackGeo(new THREE.ConeGeometry(0.048, 0.68, 10));
+  innerConeGeo.rotateX(-Math.PI / 2);
+  innerConeGeo.translate(0, 0, -0.34);
+  for (const ex of [-0.36, 0.36]) {
+    const oc = new THREE.Mesh(outerConeGeo, outerFlameMat);
+    oc.position.set(ex, 0, 0);
+    const ic = new THREE.Mesh(innerConeGeo, innerFlameMat);
+    ic.position.set(ex, 0, 0);
+    flamesGroup.add(oc, ic);
+  }
+
+  // Night headlight beam, soft contact shadow & optional underglow
+  if (options?.headlightBeam && !isGhost) {
+    const beamTex = createRadialGlowTexture('rgba(235, 246, 255, 0.3)', 'rgba(235, 246, 255, 0)');
+    if (beamTex) ownedTextures.push(beamTex);
+    const beamMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        ...(beamTex ? { map: beamTex } : {}),
+        color: '#e0f2fe',
+        transparent: true,
+        opacity: beamTex ? 0.6 : 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    const beam = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.8, 10.5)), beamMat);
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(0, 0.06 - bodyDrop, 7.3);
+    chassis.add(beam);
+  }
+
+  if (!isGhost) {
+    const shadowTex = createRadialGlowTexture('rgba(8, 10, 16, 0.65)', 'rgba(8, 10, 16, 0)');
+    if (shadowTex) ownedTextures.push(shadowTex);
+    const shadowMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        ...(shadowTex ? { map: shadowTex } : {}),
+        color: '#000000',
+        transparent: true,
+        opacity: shadowTex ? 0.88 : 0.45,
+        depthWrite: false,
+      }),
+    );
+    const shadow = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(2.85, spec.dimensions.length + 0.85)),
+      shadowMat,
+    );
+    shadow.name = 'blob-shadow';
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.025;
+    root.add(shadow);
+
+    if (custom.underglowColor) {
+      const glowColor = new THREE.Color(custom.underglowColor);
+      const r = Math.round(glowColor.r * 255);
+      const g = Math.round(glowColor.g * 255);
+      const b = Math.round(glowColor.b * 255);
+      const glowTex = createRadialGlowTexture(
+        `rgba(${r}, ${g}, ${b}, 0.8)`,
+        `rgba(${r}, ${g}, ${b}, 0)`,
+      );
+      if (glowTex) ownedTextures.push(glowTex);
+      const glowMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          ...(glowTex ? { map: glowTex } : {}),
+          color: custom.underglowColor,
+          transparent: true,
+          opacity: glowTex ? 0.82 : 0.4,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      const underglow = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(3.25, spec.dimensions.length + 1.15)),
+        glowMat,
+      );
+      underglow.name = 'underglow';
+      underglow.rotation.x = -Math.PI / 2;
+      underglow.position.y = 0.04;
+      root.add(underglow);
+    }
+  }
+
+  const baseFlameColor = new THREE.Color(flamePalette.outer);
+  const cwwFlameColor = new THREE.Color('#ff2efb');
+
+  const update = (state: CarVisualUpdate): void => {
+    for (const sp of steerPivots) sp.rotation.y = state.steerRad;
+    for (const wp of spinPivots) wp.rotation.x = state.wheelSpinRad;
+    if (!isGhost && taillightMat instanceof THREE.MeshStandardMaterial) {
+      taillightMat.emissiveIntensity = state.braking ? 3.8 : 1.9;
+    }
+    if (state.boostTier === 'none') {
+      flamesGroup.visible = false;
+    } else {
+      flamesGroup.visible = true;
+      const pulse = 0.9 + Math.sin(state.timeSec * 48) * 0.14;
+      let lengthScale = 0.95;
+      let widthScale = 0.9;
+      if (state.boostTier === 'start') {
+        lengthScale = 1.25;
+        widthScale = 1.05;
+      } else if (state.boostTier === 'n2o') {
+        lengthScale = 1.75;
+        widthScale = 1.2;
+      } else if (state.boostTier === 'cw') {
+        lengthScale = 2.2;
+        widthScale = 1.32;
+      } else if (state.boostTier === 'cww') {
+        lengthScale = 2.85;
+        widthScale = 1.5;
+      }
+      flamesGroup.scale.set(widthScale, widthScale, lengthScale * pulse);
+      outerFlameMat.color.copy(state.boostTier === 'cww' ? cwwFlameColor : baseFlameColor);
+    }
+  };
+
+  const dispose = (): void => {
+    for (const g of ownedGeometries) g.dispose();
+    for (const m of ownedMaterials) m.dispose();
+    for (const t of ownedTextures) t.dispose();
+  };
+
+  return { root, update, dispose };
+}
+
 export function buildJdmCar(
   carId: CarModelId,
   custom: CarCustomization,
   options?: { ghost?: boolean; headlightBeam?: boolean },
 ): BuiltJdmCar {
+  const glbTemplate = getLoadedCarTemplate(carId);
+  if (glbTemplate) {
+    return buildGlbCar(carId, glbTemplate, custom, options);
+  }
   const isGhost = options?.ghost ?? false;
   const spec = getCarSpec(carId);
   const bp = BLUEPRINTS[carId];

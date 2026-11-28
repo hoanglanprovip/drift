@@ -43,8 +43,8 @@ export const FLAME_COLORS: Record<FlameColorId, { name: string; outer: string; i
 export const CAR_CATALOG: ReadonlyArray<CarSpec> = [
   {
     id: 'valkyrie-x',
-    name: 'Valkyrie-X SV',
-    subtitle: 'Siêu xe gầm thấp • Đèn Y-LED & hốc gió lớn',
+    name: 'Valkyrie-X W16',
+    subtitle: 'Siêu xe 3D GLB thực • Mâm quay, đổi màu & sơn trực tiếp',
     archetype: 'Cắt Góc Siêu Nhạy',
     numberPlate: '01',
     dimensions: { length: 4.64, width: 2.04, height: 1.13, wheelbase: 2.72 },

@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { SoundEngine } from './audio/soundEngine';
 import { buildJdmCar, type BuiltJdmCar } from './cars/carBuilder';
 import { createDefaultCustomization, getCarSpec } from './cars/carCatalog';
+import { preloadExternalCarModels } from './cars/glbCarLoader';
 import { GarageOrbitRig } from './race/cameraRig';
 import { RaceSessionController, type RaceFinishResult } from './race/raceSession';
 import { GameStorage } from './storage/storage';
@@ -92,6 +93,11 @@ class JdmDriftRushApp {
 
     this.buildDaylightStudioGarage();
     this.setupEvents();
+    preloadExternalCarModels((loadedId) => {
+      if (this.screen === 'garage' && this.selectedCarId === loadedId) {
+        this.rebuildGarageCar();
+      }
+    });
 
     this.showMapSelect();
     requestAnimationFrame(this.tick);
