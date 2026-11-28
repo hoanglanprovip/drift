@@ -441,7 +441,7 @@ export function buildTrackScene(mapDef: MapDefinition, track: SplineTrackData): 
   for (let i = 0; i < track.samples.length; i++) {
     distSinceChev += ds;
     const s = track.samples[i];
-    if (Math.abs(s.curvature) > 0.01 && distSinceChev >= 17) {
+    if (Math.abs(s.curvature) > 0.0075 && distSinceChev >= 17) {
       distSinceChev = 0;
       const turningRight = s.curvature > 0;
       // Outside of a right turn is LEFT (-right), outside of left turn is RIGHT (+right)
