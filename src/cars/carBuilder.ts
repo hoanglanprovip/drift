@@ -819,53 +819,53 @@ export function buildJdmCar(
     chassis.add(mirror, stalk);
   }
 
-  // Front grille opening & curved silver intercooler
+  // Flush recessed front grille & silver intercooler tucked cleanly into the lower bumper slope
   const frontSt = bp.stations[bp.stations.length - 1];
   const rearSt = bp.stations[0];
   const frontNoseZ = frontSt.z + 0.038;
   const rearTailZ = rearSt.z - 0.035;
 
   const intake = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.11, 0.11, frontSt.halfWidth * 1.18, 12)),
+    trackGeo(new THREE.BoxGeometry(frontSt.halfWidth * 1.12, 0.13, 0.08)),
     trimMat,
   );
-  intake.rotation.z = Math.PI / 2;
-  intake.position.set(0, 0.34, frontSt.z - 0.02);
+  intake.position.set(0, 0.31, frontSt.z - 0.01);
   chassis.add(intake);
 
   const intercooler = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(frontSt.halfWidth * 0.96, 0.13, 0.05)),
+    trackGeo(new THREE.BoxGeometry(frontSt.halfWidth * 0.88, 0.095, 0.04)),
     chromeMat,
   );
-  intercooler.position.set(0, 0.34, frontSt.z + 0.015);
+  intercooler.position.set(0, 0.31, frontSt.z + 0.022);
   chassis.add(intercooler);
 
-  // 2. Realistic Recessed Projector Headlights & LED DRLs
+  // 2. Flush Sleek Swept Headlight Clusters & LED DRLs hugging the curved nose slope
   const headlightsGroup = new THREE.Group();
   headlightsGroup.name = 'headlights';
   chassis.add(headlightsGroup);
 
-  const hlX = frontSt.halfWidth * 0.72;
-  const projectorGeo = trackGeo(new THREE.SphereGeometry(0.052, 12, 10));
-  const housingGeo = trackGeo(new THREE.SphereGeometry(0.115, 14, 10));
-  housingGeo.scale(1.38, 0.5, 0.8);
+  const hlX = frontSt.halfWidth * 0.68;
+  const hlY = bp.headlightY - 0.085;
+  const housingGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.072, 0.14));
+  const projectorGeo = trackGeo(new THREE.SphereGeometry(0.032, 12, 10));
 
   for (const s of [-1, 1]) {
     const pod = new THREE.Mesh(housingGeo, trimMat);
-    pod.position.set(s * hlX, bp.headlightY, frontSt.z - 0.085);
+    pod.position.set(s * hlX, hlY, frontSt.z - 0.055);
     pod.rotation.y = s * -0.28;
+    pod.rotation.x = 0.22;
     const projOuter = new THREE.Mesh(projectorGeo, headlightMat);
-    projOuter.position.set(s * (hlX + 0.03), bp.headlightY, frontSt.z - 0.01);
+    projOuter.position.set(s * (hlX + 0.06), hlY, frontSt.z - 0.005);
     const projInner = new THREE.Mesh(projectorGeo, headlightMat);
-    projInner.scale.setScalar(0.8);
-    projInner.position.set(s * (hlX - 0.075), bp.headlightY - 0.005, frontSt.z + 0.015);
+    projInner.scale.setScalar(0.85);
+    projInner.position.set(s * (hlX - 0.04), hlY - 0.004, frontSt.z + 0.018);
     const drl = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.013, 0.2, 4, 8)),
+      trackGeo(new THREE.CapsuleGeometry(0.011, 0.22, 4, 8)),
       drlMat,
     );
-    drl.rotation.z = Math.PI / 2 + s * 0.1;
-    drl.rotation.y = s * -0.26;
-    drl.position.set(s * hlX, bp.headlightY - 0.038, frontSt.z + 0.025);
+    drl.rotation.z = Math.PI / 2 + s * 0.08;
+    drl.rotation.y = s * -0.28;
+    drl.position.set(s * hlX, hlY - 0.025, frontSt.z + 0.018);
     headlightsGroup.add(pod, projOuter, projInner, drl);
   }
 
@@ -1091,21 +1091,21 @@ export function buildJdmCar(
 
   if (custom.bodykit !== 'stock') {
     const isWide = custom.bodykit === 'widebody';
-    // Curved front carbon chin splitter mounted flush beneath the curved bumper nose
+    // Sleek carbon front chin splitter tucked seamlessly beneath lower front bumper
     const splitter = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(frontSt.halfWidth + (isWide ? 0.18 : 0.11), frontSt.halfWidth + (isWide ? 0.2 : 0.12), 0.055, 20, 1, false, -Math.PI * 0.5, Math.PI)),
+      trackGeo(new THREE.CylinderGeometry(frontSt.halfWidth + (isWide ? 0.12 : 0.07), frontSt.halfWidth + (isWide ? 0.14 : 0.08), 0.04, 24, 1, false, -Math.PI * 0.5, Math.PI)),
       carbonMat,
     );
-    splitter.scale.set(1, 1, 0.52);
-    splitter.position.set(0, 0.225, frontSt.z - 0.16);
+    splitter.scale.set(1, 1, 0.42);
+    splitter.position.set(0, 0.23, frontSt.z - 0.2);
     bodykitGroup.add(splitter);
 
     // Sleek aero side skirts
-    const skirtGeo = trackGeo(new THREE.CapsuleGeometry(0.042, 2.05, 4, 8));
+    const skirtGeo = trackGeo(new THREE.CapsuleGeometry(0.038, 2.02, 4, 8));
     skirtGeo.rotateX(Math.PI / 2);
     for (const s of [-1, 1]) {
       const skirt = new THREE.Mesh(skirtGeo, carbonMat);
-      skirt.position.set(s * (bp.stations[4].halfWidth + (isWide ? 0.08 : 0.02)), 0.21, 0.02);
+      skirt.position.set(s * (bp.stations[4].halfWidth + (isWide ? 0.07 : 0.02)), 0.21, 0.02);
       bodykitGroup.add(skirt);
     }
 
@@ -1124,16 +1124,15 @@ export function buildJdmCar(
       bodykitGroup.add(fin);
     }
 
-    // Curved solid-painted widebody fender arch flares with generous clearance for lowered camber stance
+    // Widebody aerodynamic carbon side dive-planes (canards) flanking the sculpted widebody haunches
     if (isWide) {
-      const archGeo = trackGeo(new THREE.TorusGeometry(0.435, 0.052, 8, 22, Math.PI));
-      archGeo.rotateY(Math.PI / 2);
-      for (const wz of [bp.wheelbaseZFront, bp.wheelbaseZRear]) {
-        for (const s of [-1, 1]) {
-          const arch = new THREE.Mesh(archGeo, bodySolidMat);
-          arch.position.set(s * (bp.wheelTrackX + 0.16), 0.39 - bodyDrop, wz);
-          bodykitGroup.add(arch);
-        }
+      const canardGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.025, 0.24));
+      for (const s of [-1, 1]) {
+        const c1 = new THREE.Mesh(canardGeo, carbonMat);
+        c1.position.set(s * (frontSt.halfWidth + 0.09), 0.32, frontSt.z - 0.22);
+        c1.rotation.z = s * 0.22;
+        c1.rotation.y = s * -0.22;
+        bodykitGroup.add(c1);
       }
     }
   }
