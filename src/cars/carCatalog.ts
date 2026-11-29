@@ -43,8 +43,8 @@ export const FLAME_COLORS: Record<FlameColorId, { name: string; outer: string; i
 export const CAR_CATALOG: ReadonlyArray<CarSpec> = [
   {
     id: 'valkyrie-x',
-    name: 'Valkyrie-X W16',
-    subtitle: 'Siêu xe 3D GLB thực • Mâm quay, đổi màu & sơn trực tiếp',
+    name: 'Valkyrie-SV V12',
+    subtitle: 'Siêu xe V12 3D CAD • Capo Carbon, chỉ đỏ & đèn Y-LED',
     archetype: 'Cắt Góc Siêu Nhạy',
     numberPlate: '01',
     dimensions: { length: 4.64, width: 2.04, height: 1.13, wheelbase: 2.72 },
@@ -55,7 +55,7 @@ export const CAR_CATALOG: ReadonlyArray<CarSpec> = [
       spoiler: 'chassis',
       bodykit: 'widebody',
       rimStyle: 'mesh',
-      rimColor: '#a6834b',
+      rimColor: '#161920',
       rideHeight: 0.03,
       camberDeg: 2,
       underglowColor: '#00e5ff',
@@ -69,8 +69,8 @@ export const CAR_CATALOG: ReadonlyArray<CarSpec> = [
   },
   {
     id: 'raiden-r',
-    name: 'Raiden-R Track',
-    subtitle: 'Coupe Nhật Track-Spec • Nóc Carbon & chỉ đỏ',
+    name: 'Hyperion-W16',
+    subtitle: 'Hypercar W16 High-Poly • 560k lưới mịn & đổi sơn trực tiếp',
     archetype: 'Đầm Tốc Độ Cao',
     numberPlate: '35',
     dimensions: { length: 4.62, width: 1.94, height: 1.28, wheelbase: 2.74 },

@@ -33,6 +33,7 @@ export class RaceHudController {
   private gearEl: HTMLElement | null = null;
   private slot1El: HTMLElement | null = null;
   private slot2El: HTMLElement | null = null;
+  private n2oStatusEl: HTMLElement | null = null;
   private barFillEl: HTMLElement | null = null;
   private playerDotEl: SVGCircleElement | null = null;
   private ghostDotEl: SVGCircleElement | null = null;
@@ -133,6 +134,7 @@ export class RaceHudController {
               <div class="n2o-slot" id="hud-n2o-1">N2O 1</div>
               <div class="n2o-slot" id="hud-n2o-2">N2O 2</div>
             </div>
+            <div class="n2o-status mono" id="hud-n2o-status">DRIFT TÍCH BÌNH N2O</div>
             <div class="n2o-bar-bg">
               <div class="n2o-bar-fill" id="hud-n2o-bar"></div>
             </div>
@@ -169,6 +171,7 @@ export class RaceHudController {
     this.gearEl = container.querySelector('#hud-gear');
     this.slot1El = container.querySelector('#hud-n2o-1');
     this.slot2El = container.querySelector('#hud-n2o-2');
+    this.n2oStatusEl = container.querySelector('#hud-n2o-status');
     this.barFillEl = container.querySelector('#hud-n2o-bar');
     this.playerDotEl = container.querySelector('#minimap-player');
     this.ghostDotEl = container.querySelector('#minimap-ghost');
@@ -275,10 +278,37 @@ export class RaceHudController {
       }
     }
 
-    this.slot1El?.classList.toggle('ready', t.nitroTanks >= 1);
-    this.slot2El?.classList.toggle('ready', t.nitroTanks >= 2);
-    if (this.barFillEl) {
-      this.barFillEl.style.width = `${Math.round(Math.max(0, Math.min(1, t.nitroCharge)) * 100)}%`;
+    const canFireN2o = t.nitroRemainingSec <= 0 && t.nitroCooldownSec <= 0;
+    this.slot1El?.classList.toggle('ready', t.nitroTanks >= 1 && canFireN2o);
+    this.slot2El?.classList.toggle('ready', t.nitroTanks >= 2 && canFireN2o);
+    this.slot1El?.classList.toggle('cooldown', t.nitroTanks >= 1 && !canFireN2o);
+    this.slot2El?.classList.toggle('cooldown', t.nitroTanks >= 2 && !canFireN2o);
+
+    if (this.n2oStatusEl && this.barFillEl) {
+      if (t.nitroRemainingSec > 0) {
+        this.n2oStatusEl.textContent = `ĐANG PHUN · ${t.nitroRemainingSec.toFixed(1)}s`;
+        this.n2oStatusEl.style.color = t.activeBoost === 'cww' ? '#fb7185' : '#38bdf8';
+        this.barFillEl.style.width = `${Math.round(Math.min(1, t.nitroRemainingSec / 3.0) * 100)}%`;
+        this.barFillEl.style.background =
+          t.activeBoost === 'cww'
+            ? 'linear-gradient(90deg, #ec4899, #f43f5e)'
+            : 'linear-gradient(90deg, #06b6d4, #38bdf8)';
+      } else if (t.nitroCooldownSec > 0) {
+        this.n2oStatusEl.textContent = `HỒI N2O · ${t.nitroCooldownSec.toFixed(1)}s`;
+        this.n2oStatusEl.style.color = '#fbbf24';
+        this.barFillEl.style.width = `${Math.round(Math.min(1, t.nitroCooldownSec / 1.25) * 100)}%`;
+        this.barFillEl.style.background = 'linear-gradient(90deg, #d97706, #fbbf24)';
+      } else if (t.nitroTanks >= 1) {
+        this.n2oStatusEl.textContent = 'SẴN SÀNG · NHẤN SPACE 1 LẦN';
+        this.n2oStatusEl.style.color = '#4ade80';
+        this.barFillEl.style.width = `${Math.round(Math.max(0, Math.min(1, t.nitroCharge)) * 100)}%`;
+        this.barFillEl.style.background = 'linear-gradient(90deg, #f59e0b, #d9232e)';
+      } else {
+        this.n2oStatusEl.textContent = `SẠC N2O · ${Math.round(t.nitroCharge * 100)}%`;
+        this.n2oStatusEl.style.color = '#94a3b8';
+        this.barFillEl.style.width = `${Math.round(Math.max(0, Math.min(1, t.nitroCharge)) * 100)}%`;
+        this.barFillEl.style.background = 'linear-gradient(90deg, #f59e0b, #d9232e)';
+      }
     }
 
     if (this.toSvgPoint && this.playerDotEl) {
@@ -339,6 +369,7 @@ export class RaceHudController {
     this.gearEl = null;
     this.slot1El = null;
     this.slot2El = null;
+    this.n2oStatusEl = null;
     this.barFillEl = null;
     this.playerDotEl = null;
     this.ghostDotEl = null;

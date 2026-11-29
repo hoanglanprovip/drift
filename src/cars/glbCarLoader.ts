@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CarModelId } from '../types/game';
 
 const EXTERNAL_MODEL_URLS: Partial<Record<CarModelId, string>> = {
-  'valkyrie-x': './models/hypercar.glb',
+  'valkyrie-x': './models/valkyrie_v12.glb',
+  'raiden-r': './models/hypercar.glb',
 };
 
 const templateCache = new Map<CarModelId, THREE.Group>();

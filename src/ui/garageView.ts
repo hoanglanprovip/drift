@@ -26,6 +26,8 @@ export interface GarageViewParams {
   selectedCarId: CarModelId;
   customization: CarCustomization;
   activeTab: 'visual' | 'tuning';
+  quadGridMode?: boolean;
+  onToggleQuadGrid?: () => void;
   onTabChange: (tab: 'visual' | 'tuning') => void;
   onSelectCar: (id: CarModelId) => void;
   onChangeCustomization: (next: CarCustomization, meta: CustomizationChangeMeta) => void;
@@ -220,6 +222,8 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
     </div>
   `;
 
+  const isQuad = params.quadGridMode ?? false;
+
   container.innerHTML = `
     <div class="garage-shell">
       <div class="garage-topbar">
@@ -229,7 +233,9 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
           <strong>${params.mapDef.name}</strong>
           <span>${params.mapDef.cornerCount} cua · ${params.mapDef.laps} vòng</span>
         </div>
-        <div style="width:110px"></div>
+        <button class="btn btn-sm ${isQuad ? 'btn-primary' : ''}" id="btn-toggle-quad-grid">
+          ${isQuad ? 'LƯỚI 4 GÓC CAD: BẬT' : 'XEM LƯỚI 4 GÓC CAD'}
+        </button>
       </div>
 
       <div class="garage-car-list">
@@ -237,7 +243,22 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
         ${carCards}
       </div>
 
-      <div class="garage-orbit-hint">Giữ chuột kéo giữa màn hình để xoay 360° ngắm xe</div>
+      ${
+        isQuad
+          ? `
+        <div class="cad-quad-overlay">
+          <div class="cad-cell"><span class="cad-tag">FRONT · MẶT TRƯỚC</span></div>
+          <div class="cad-cell"><span class="cad-tag">SIDE · MẶT BÊN</span></div>
+          <div class="cad-cell"><span class="cad-tag">REAR · MẶT SAU</span></div>
+          <div class="cad-cell"><span class="cad-tag">PERSPECTIVE · XOAY 3D</span></div>
+        </div>
+      `
+          : ''
+      }
+
+      <div class="garage-orbit-hint">
+        ${isQuad ? 'Lưới CAD 4 Góc Cạnh (Front / Side / Rear / 3D) · Kéo góc dưới phải để xoay 3D' : 'Giữ chuột kéo giữa màn hình để xoay 360° ngắm xe'}
+      </div>
 
       <div class="garage-panel">
         <div class="garage-tabs">
@@ -274,6 +295,7 @@ export function renderGarageView(container: HTMLElement, params: GarageViewParam
   };
 
   container.querySelector('#btn-back-maps')?.addEventListener('click', params.onBackToMaps);
+  container.querySelector('#btn-toggle-quad-grid')?.addEventListener('click', () => params.onToggleQuadGrid?.());
   container.querySelector('#btn-reset-car')?.addEventListener('click', params.onResetCustomization);
   container.querySelector('#btn-start-race')?.addEventListener('click', params.onStartRace);
 

@@ -255,6 +255,7 @@ export class RaceSessionController {
       }
 
       this.syncCarMeshes();
+      this.trackScene?.update(this.visualTimeSec);
       if (camera) this.cameraRig.update(camera, this.physicsState, clampedDt);
       return;
     }
@@ -263,9 +264,11 @@ export class RaceSessionController {
       this.sound?.stopDriving();
       this.physicsState.speed = Math.max(0, this.physicsState.speed - 25 * clampedDt);
       this.physicsState.nitroRemaining = 0;
+      this.physicsState.nitroCooldown = 0;
       this.physicsState.miniTurboRemaining = 0;
       this.physicsState.startBoostRemaining = 0;
       this.syncCarMeshes();
+      this.trackScene?.update(this.visualTimeSec);
       if (camera) this.cameraRig.update(camera, this.physicsState, clampedDt);
       return;
     }
@@ -280,6 +283,7 @@ export class RaceSessionController {
       wallHitPoint: null,
       triggeredBoost: 'none',
       driftJustExited: false,
+      nitroBlockedByCooldown: false,
     };
 
     while (this.accumulator >= FIXED_DT - 1e-9 && this.phase === 'racing') {
@@ -322,6 +326,8 @@ export class RaceSessionController {
         else if (ev.triggeredBoost === 'cw') this.showBanner('CW BOOST', 'cyan', 1.2);
         else if (ev.triggeredBoost === 'n2o') this.showBanner('N2O BOOST', 'cyan', 1.1);
         else if (ev.triggeredBoost === 'mini') this.showBanner('MINI-TURBO', 'amber', 0.75);
+      } else if (ev.nitroBlockedByCooldown) {
+        this.showBanner('N2O ĐANG HỒI · ĐỪNG SPAM SPACE', 'amber', 0.65);
       }
       if (ev.wallHitSeverity !== 'none') {
         lastEvents.wallHitSeverity = ev.wallHitSeverity;
@@ -373,6 +379,7 @@ export class RaceSessionController {
     this.vfx?.update(this.physicsState, lastEvents, clampedDt);
     this.sound?.updateDriving(this.physicsState, lastEvents, this.phase === 'racing');
     this.syncCarMeshes();
+    this.trackScene?.update(this.visualTimeSec);
     if (camera) this.cameraRig.update(camera, this.physicsState, clampedDt);
   }
 
@@ -453,6 +460,8 @@ export class RaceSessionController {
       isDrifting: st.driftState === 'DRIFTING',
       nitroTanks: st.nitroTanks,
       nitroCharge: st.nitroCharge,
+      nitroRemainingSec: st.nitroRemaining,
+      nitroCooldownSec: st.nitroCooldown,
       activeBoost: getActiveBoostTier(st),
       miniTurboReady: st.miniTurboCharges > 0 && st.miniTurboWindow > 0,
       miniTurboCharges: st.miniTurboCharges,
@@ -522,7 +531,8 @@ export function simulateAutonomousRun(mapId: MapId): {
     const onStraight = Math.abs(angleErr) < 0.22;
     const fireNitro =
       state.nitroTanks >= 1 &&
-      state.nitroRemaining <= 0.5 &&
+      state.nitroRemaining <= 0 &&
+      state.nitroCooldown <= 0 &&
       (onStraight || mtReady);
 
     stepCarPhysics(

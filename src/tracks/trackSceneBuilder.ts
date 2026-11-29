@@ -4,6 +4,7 @@ import { projectToTrack, type SplineTrackData } from './splineTrack';
 
 export interface BuiltTrackScene {
   group: THREE.Group;
+  update: (timeSec: number) => void;
   dispose: () => void;
 }
 
@@ -153,6 +154,16 @@ function createAsphaltTexture(theme: MapDefinition['theme']): THREE.CanvasTextur
       ctx.fillStyle = '#f5a623';
       for (let y = 0; y < S; y += 170) {
         ctx.fillRect(S / 2 - 10, y, 20, 96);
+      }
+    } else if (theme === 'speedway') {
+      // Realistic GTA V Los Santos double yellow centerline + multi-lane white dashes
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(S / 2 - 14, 0, 8, S);
+      ctx.fillRect(S / 2 + 6, 0, 8, S);
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+      for (let y = 0; y < S; y += 160) {
+        ctx.fillRect(268, y, 9, 74);
+        ctx.fillRect(747, y, 9, 74);
       }
     } else if (theme === 'wangan-cyber') {
       ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
@@ -670,15 +681,15 @@ export function buildTrackScene(mapDef: MapDefinition, track: SplineTrackData): 
     water.position.set(cx, -1.8, cz);
     group.add(water);
   } else if (mapDef.theme === 'speedway') {
-    // Los Santos Stadium sunlit green park floor (track sits elevated at y = 11..18)
-    const park = new THREE.Mesh(
-      trackGeo(new THREE.PlaneGeometry(2400, 2400)),
-      trackMat(new THREE.MeshLambertMaterial({ color: '#5c8c4c' })),
+    // Realistic GTA V Los Santos urban asphalt city block floor + Vinewood foothills
+    const cityFloor = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(2600, 2600)),
+      trackMat(new THREE.MeshLambertMaterial({ color: '#474e58' })),
     );
-    park.rotation.x = -Math.PI / 2;
-    park.position.set(cx, 0, cz);
-    park.receiveShadow = true;
-    group.add(park);
+    cityFloor.rotation.x = -Math.PI / 2;
+    cityFloor.position.set(cx, 0, cz);
+    cityFloor.receiveShadow = true;
+    group.add(cityFloor);
   } else {
     const terrainGeo = trackGeo(buildOrganicTerrain(mapDef, track));
     const terrainMat = trackMat(new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -994,11 +1005,15 @@ export function buildTrackScene(mapDef: MapDefinition, track: SplineTrackData): 
     }
   }
 
-  // 9. Rich World-Specific Architecture, Skyline & Landmarks
-  addWorldScenery(group, mapDef, track, trackGeo, trackMat, textures);
+  // 9. Rich World-Specific Architecture, Intersections, Flying Stunt Cars & Landmarks
+  const animators: Array<(timeSec: number) => void> = [];
+  addWorldScenery(group, mapDef, track, trackGeo, trackMat, textures, animators);
 
   return {
     group,
+    update: (timeSec: number) => {
+      for (const fn of animators) fn(timeSec);
+    },
     dispose: () => {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
@@ -1261,6 +1276,392 @@ function addElevatedSupportPiers(
   group.add(inst);
 }
 
+function createCrosswalkIntersectionTexture(isNight: boolean): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const S = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = isNight ? '#1f2532' : '#404652';
+  ctx.fillRect(0, 0, S, S);
+
+  // Double yellow centerlines on cross-avenue arms
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(0, S / 2 - 8, 128, 5);
+  ctx.fillRect(0, S / 2 + 3, 128, 5);
+  ctx.fillRect(S - 128, S / 2 - 8, 128, 5);
+  ctx.fillRect(S - 128, S / 2 + 3, 128, 5);
+
+  // White stop lines + zebra crosswalk bars on all 4 intersection approaches
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+  ctx.fillRect(128, 118, 256, 8);
+  ctx.fillRect(128, S - 126, 256, 8);
+  ctx.fillRect(118, 128, 8, 256);
+  ctx.fillRect(S - 126, 128, 8, 256);
+
+  for (let k = 142; k < S - 142; k += 28) {
+    // Top & bottom zebra crosswalks
+    ctx.fillRect(k, 76, 14, 34);
+    ctx.fillRect(k, S - 110, 14, 34);
+    // Left & right zebra crosswalks
+    ctx.fillRect(76, k, 34, 14);
+    ctx.fillRect(S - 110, k, 34, 14);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Adds realistic GTA V 4-way urban cross-street intersections (zebra crosswalks,
+ * perpendicular avenues, cantilevered Los Santos traffic light gantries & street signs).
+ */
+function addUrbanIntersections(
+  group: THREE.Group,
+  track: SplineTrackData,
+  fractions: ReadonlyArray<number>,
+  isNight: boolean,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  trackMat: <T extends THREE.Material>(m: T) => T,
+  textures: THREE.Texture[],
+): void {
+  const interTex = createCrosswalkIntersectionTexture(isNight);
+  if (interTex) textures.push(interTex);
+
+  const boxMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(interTex ? { map: interTex } : {}),
+      color: 0xffffff,
+      roughness: isNight ? 0.42 : 0.68,
+      metalness: 0.1,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    }),
+  );
+  const crossRoadMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: isNight ? '#1d2330' : '#3e4450',
+      roughness: 0.68,
+      metalness: 0.08,
+    }),
+  );
+  const yellowLineMat = trackMat(new THREE.MeshBasicMaterial({ color: '#eab308' }));
+  const sidewalkMat = trackMat(new THREE.MeshLambertMaterial({ color: isNight ? '#333b4a' : '#9aa3af' }));
+  const poleMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4, metalness: 0.65 }),
+  );
+  const signGreenMat = trackMat(new THREE.MeshBasicMaterial({ color: '#15803d' }));
+  const redLightMat = trackMat(new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+  const amberLightMat = trackMat(new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+  const greenLightMat = trackMat(new THREE.MeshBasicMaterial({ color: '#22c55e' }));
+
+  const poleGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 7.6, 8));
+  const armGeo = trackGeo(new THREE.BoxGeometry(9.6, 0.22, 0.22));
+  const headGeo = trackGeo(new THREE.BoxGeometry(0.46, 1.25, 0.36));
+  const bulbGeo = trackGeo(new THREE.SphereGeometry(0.13, 8, 8));
+  const signGeo = trackGeo(new THREE.BoxGeometry(2.6, 0.52, 0.08));
+
+  for (const frac of fractions) {
+    const idx = Math.floor(track.samples.length * frac) % track.samples.length;
+    const s = track.samples[idx];
+    // Skip steeply banked or high-overpass bridge samples
+    if (Math.abs(s.bank) > 0.05 || s.y > 10.5) continue;
+
+    const ig = new THREE.Group();
+    ig.position.set(s.x, s.y, s.z);
+    ig.rotation.y = Math.atan2(s.tx, s.tz);
+
+    // Flush 4-way crosswalk intersection pad right across the roadway
+    const padSize = s.width + 8.5;
+    const pad = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(padSize, padSize)), boxMat);
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.y = 0.03;
+    ig.add(pad);
+
+    // Perpendicular cross-avenues extending 140m left & right from the intersection!
+    const armLen = 140;
+    const armW = 16;
+    for (const side of [-1, 1]) {
+      const cxOff = side * (s.width * 0.5 + armLen * 0.5 + 1.2);
+      const arm = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(armLen, armW)), crossRoadMat);
+      arm.rotation.x = -Math.PI / 2;
+      arm.position.set(cxOff, -0.02, 0);
+
+      const yLine = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(armLen, 0.35)), yellowLineMat);
+      yLine.rotation.x = -Math.PI / 2;
+      yLine.position.set(cxOff, 0.01, 0);
+
+      const walkL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(armLen, 0.25, 2.6)), sidewalkMat);
+      walkL.position.set(cxOff, 0.05, armW * 0.5 + 1.3);
+      const walkR = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(armLen, 0.25, 2.6)), sidewalkMat);
+      walkR.position.set(cxOff, 0.05, -armW * 0.5 - 1.3);
+      ig.add(arm, yLine, walkL, walkR);
+    }
+
+    // Diagonal GTA V cantilevered traffic signal gantries on opposite corners
+    for (const corner of [-1, 1]) {
+      const gx = corner * (s.width * 0.5 + 2.1);
+      const gz = corner * (padSize * 0.42);
+      const tg = new THREE.Group();
+      tg.position.set(gx, 0, gz);
+
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 3.8;
+      const arm = new THREE.Mesh(armGeo, poleMat);
+      arm.position.set(-corner * 4.6, 7.2, 0);
+      const streetSign = new THREE.Mesh(signGeo, signGreenMat);
+      streetSign.position.set(-corner * 2.5, 7.55, 0);
+      tg.add(pole, arm, streetSign);
+
+      for (const hx of [-corner * 3.8, -corner * 7.8]) {
+        const head = new THREE.Mesh(headGeo, poleMat);
+        head.position.set(hx, 6.65, 0);
+        const bRed = new THREE.Mesh(bulbGeo, redLightMat);
+        bRed.position.set(hx, 7.02, -corner * 0.18);
+        const bAmb = new THREE.Mesh(bulbGeo, amberLightMat);
+        bAmb.position.set(hx, 6.65, -corner * 0.18);
+        const bGrn = new THREE.Mesh(bulbGeo, greenLightMat);
+        bGrn.position.set(hx, 6.28, -corner * 0.18);
+        tg.add(head, bRed, bAmb, bGrn);
+      }
+      ig.add(tg);
+    }
+
+    group.add(ig);
+  }
+}
+
+/**
+ * Adds GTA V Cunning Stunts launch/landing ramps & animated 3D Flying Cars soaring
+ * in real parabolic arcs across intersections and from one end of the map to the other!
+ */
+function addFlyingStuntCars(
+  group: THREE.Group,
+  track: SplineTrackData,
+  cx: number,
+  cz: number,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  trackMat: <T extends THREE.Material>(m: T) => T,
+  animators: Array<(timeSec: number) => void>,
+): void {
+  interface FlightPath {
+    startX: number;
+    startY: number;
+    startZ: number;
+    endX: number;
+    endY: number;
+    endZ: number;
+    arcHeight: number;
+    durationSec: number;
+    phase: number;
+    barrelRoll: boolean;
+    colorHex: string;
+  }
+
+  const carPalette = [
+    '#ef4444', // Torino Red
+    '#facc15', // Race Yellow
+    '#06b6d4', // Ultra Cyan
+    '#f97316', // Sunset Orange
+    '#22c55e', // Lime Stunt
+    '#f8fafc', // Pearl White
+    '#ec4899', // Vice Pink
+    '#3b82f6', // Cobalt GT
+  ];
+
+  const flights: FlightPath[] = [];
+
+  // 1. 8 Intersection Cross-Jump Stunt Flights (launching off stunt ramps right across the road ahead!)
+  const jumpFracs = [0.04, 0.14, 0.27, 0.39, 0.52, 0.65, 0.78, 0.90];
+  const rampFrameMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#1d5fb8', roughness: 0.42, metalness: 0.4 }),
+  );
+  const rampDeckMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.45 }),
+  );
+  const rampStripeMat = trackMat(new THREE.MeshBasicMaterial({ color: '#facc15' }));
+  const rampGeo = trackGeo(new THREE.BoxGeometry(7.5, 0.7, 16));
+  const rampLegGeo = trackGeo(new THREE.BoxGeometry(7.2, 5.4, 1.2));
+
+  jumpFracs.forEach((frac, idx) => {
+    const s = track.samples[Math.floor(track.samples.length * frac) % track.samples.length];
+    const dirSign = idx % 2 === 0 ? 1 : -1;
+    const spanDist = 68 + (idx % 3) * 18;
+
+    const startX = s.x + s.rx * dirSign * spanDist;
+    const startZ = s.z + s.rz * dirSign * spanDist;
+    const endX = s.x - s.rx * dirSign * spanDist;
+    const endZ = s.z - s.rz * dirSign * spanDist;
+    const launchY = Math.max(2, s.y + 1.5);
+
+    // Place visible angled launch & landing stunt ramps flanking the roadway!
+    const launchYaw = Math.atan2(endX - startX, endZ - startZ);
+    for (const [rx, rz, ryaw, pitchSign] of [
+      [startX, startZ, launchYaw, -0.38],
+      [endX, endZ, launchYaw + Math.PI, -0.38],
+    ] as Array<[number, number, number, number]>) {
+      if (!isClearOfOtherTrackSegments(track, Math.floor(track.samples.length * frac), rx, rz, 18)) {
+        continue;
+      }
+      const rg = new THREE.Group();
+      rg.position.set(rx, launchY - 1.2, rz);
+      rg.rotation.y = ryaw;
+      const deck = new THREE.Mesh(rampGeo, rampDeckMat);
+      deck.rotation.x = pitchSign;
+      deck.position.y = 2.6;
+      const stripe = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.4, 0.74, 15.8)), rampStripeMat);
+      stripe.rotation.x = pitchSign;
+      stripe.position.y = 2.62;
+      const leg = new THREE.Mesh(rampLegGeo, rampFrameMat);
+      leg.position.set(0, 1.8, 5.2);
+      rg.add(deck, stripe, leg);
+      group.add(rg);
+    }
+
+    flights.push({
+      startX,
+      startY: launchY + 3.2,
+      startZ,
+      endX,
+      endY: launchY + 3.2,
+      endZ,
+      arcHeight: 16 + (idx % 3) * 5,
+      durationSec: 2.6 + (idx % 3) * 0.35,
+      phase: idx * 0.29,
+      barrelRoll: idx % 4 === 3,
+      colorHex: carPalette[idx % carPalette.length],
+    });
+  });
+
+  // 2. 6 End-to-End Skyline Mega-Jump Cars flying all the way from one end of the map to the other!
+  const spanX = Math.max(260, track.bounds.maxX - track.bounds.minX);
+  const spanZ = Math.max(260, track.bounds.maxZ - track.bounds.minZ);
+  const endToEndSpecs: Array<[number, number, number, number, number]> = [
+    [cx - spanX * 0.65, cz - spanZ * 0.45, cx + spanX * 0.65, cz + spanZ * 0.45, 42],
+    [cx + spanX * 0.65, cz - spanZ * 0.35, cx - spanX * 0.65, cz + spanZ * 0.40, 46],
+    [cx - spanX * 0.20, cz - spanZ * 0.68, cx + spanX * 0.25, cz + spanZ * 0.68, 38],
+    [cx + spanX * 0.55, cz + spanZ * 0.55, cx - spanX * 0.55, cz - spanZ * 0.50, 44],
+    [cx - spanX * 0.60, cz + spanZ * 0.15, cx + spanX * 0.60, cz - spanZ * 0.15, 36],
+    [cx + spanX * 0.15, cz + spanZ * 0.65, cx - spanX * 0.25, cz - spanZ * 0.65, 40],
+  ];
+  endToEndSpecs.forEach(([sx, sz, ex, ez, apex], k) => {
+    flights.push({
+      startX: sx,
+      startY: 12,
+      startZ: sz,
+      endX: ex,
+      endY: 12,
+      endZ: ez,
+      arcHeight: apex,
+      durationSec: 5.4 + (k % 3) * 0.6,
+      phase: k * 0.19,
+      barrelRoll: k % 2 === 1,
+      colorHex: carPalette[(k + 2) % carPalette.length],
+    });
+  });
+
+  // Shared lightweight 3D stunt supercar geometry for crisp 60fps flight
+  const bodyGeo = trackGeo(new THREE.BoxGeometry(2.05, 0.58, 4.6));
+  const cabinGeo = trackGeo(new THREE.BoxGeometry(1.58, 0.46, 2.2));
+  const wingGeo = trackGeo(new THREE.BoxGeometry(2.0, 0.08, 0.36));
+  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.35, 0.35, 0.28, 12));
+  wheelGeo.rotateZ(Math.PI / 2);
+  const headGeo = trackGeo(new THREE.BoxGeometry(1.75, 0.12, 0.08));
+  const tailGeo = trackGeo(new THREE.BoxGeometry(1.85, 0.14, 0.08));
+  const flameGeo = trackGeo(new THREE.ConeGeometry(0.28, 3.8, 10));
+  flameGeo.rotateX(-Math.PI / 2);
+  flameGeo.translate(0, 0, -1.9);
+
+  const glassMat = trackMat(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.15, metalness: 0.6 }));
+  const tireMat = trackMat(new THREE.MeshLambertMaterial({ color: '#111827' }));
+  const headMat = trackMat(new THREE.MeshBasicMaterial({ color: '#e0f2fe' }));
+  const tailMat = trackMat(new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+  const trailMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+
+  // Spawn 2 staggered cars per flight path (= 28 live flying cars soaring across the sky!)
+  const activeActors: Array<{ mesh: THREE.Group; flight: FlightPath; subOffset: number }> = [];
+
+  for (const flight of flights) {
+    const paintMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: flight.colorHex,
+        roughness: 0.22,
+        metalness: 0.62,
+      }),
+    );
+
+    for (const subOffset of [0, 0.5]) {
+      const car = new THREE.Group();
+      car.rotation.order = 'YXZ';
+
+      const body = new THREE.Mesh(bodyGeo, paintMat);
+      body.position.y = 0.42;
+      const cabin = new THREE.Mesh(cabinGeo, glassMat);
+      cabin.position.set(0, 0.88, -0.15);
+      const wing = new THREE.Mesh(wingGeo, glassMat);
+      wing.position.set(0, 0.96, -2.1);
+
+      const hl = new THREE.Mesh(headGeo, headMat);
+      hl.position.set(0, 0.46, 2.31);
+      const tl = new THREE.Mesh(tailGeo, tailMat);
+      tl.position.set(0, 0.52, -2.31);
+      const flame = new THREE.Mesh(flameGeo, trailMat);
+      flame.position.set(0, 0.36, -2.32);
+
+      car.add(body, cabin, wing, hl, tl, flame);
+      for (const [wx, wz] of [
+        [-0.95, 1.38],
+        [0.95, 1.38],
+        [-0.95, -1.35],
+        [0.95, -1.35],
+      ]) {
+        const w = new THREE.Mesh(wheelGeo, tireMat);
+        w.position.set(wx, 0.35, wz);
+        car.add(w);
+      }
+
+      group.add(car);
+      activeActors.push({ mesh: car, flight, subOffset });
+    }
+  }
+
+  animators.push((timeSec: number) => {
+    for (const actor of activeActors) {
+      const f = actor.flight;
+      const u = (((timeSec / f.durationSec + f.phase + actor.subOffset) % 1) + 1) % 1;
+      const dx = f.endX - f.startX;
+      const dz = f.endZ - f.startZ;
+      const horizDist = Math.hypot(dx, dz) || 1;
+
+      const x = f.startX + dx * u;
+      const z = f.startZ + dz * u;
+      const y = f.startY + (f.endY - f.startY) * u + 4 * f.arcHeight * u * (1 - u);
+
+      // Exact tangent slope dy/du = (endY - startY) + 4 * arcHeight * (1 - 2u)
+      const dyDu = f.endY - f.startY + 4 * f.arcHeight * (1 - 2 * u);
+      const pitch = -Math.atan2(dyDu, horizDist);
+      const yaw = Math.atan2(dx, dz);
+      const roll = f.barrelRoll ? u * Math.PI * 2 : Math.sin(u * Math.PI) * 0.12;
+
+      actor.mesh.position.set(x, y, z);
+      actor.mesh.rotation.set(pitch, yaw, roll);
+    }
+  });
+}
+
 function addWorldScenery(
   group: THREE.Group,
   mapDef: MapDefinition,
@@ -1268,6 +1669,7 @@ function addWorldScenery(
   trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
   trackMat: <T extends THREE.Material>(m: T) => T,
   textures: THREE.Texture[],
+  animators: Array<(timeSec: number) => void>,
 ): void {
   const cx = (track.bounds.minX + track.bounds.maxX) * 0.5;
   const cz = (track.bounds.minZ + track.bounds.maxZ) * 0.5;
@@ -1346,14 +1748,75 @@ function addWorldScenery(
       group.add(bg);
     }
 
-    // 3. Dense Cyberpunk Megacity Neon Skyscraper Ring
+    // 3. Dense Cyberpunk Megacity Neon Skyscraper Ring + Intersections + Flying Cyber-Cars!
+    addUrbanIntersections(group, track, [0.06, 0.24, 0.46, 0.70, 0.88], true, trackGeo, trackMat, textures);
+    addFlyingStuntCars(group, track, cx, cz, trackGeo, trackMat, animators);
     addCitySkyline(group, cx, cz, -4, 340, 290, 96, true, 0, Math.PI * 2, trackGeo, trackMat, textures);
   } else if (mapDef.theme === 'speedway') {
-    // === LOS SANTOS SPEEDWAY (GTA 5 / race2.png) ===
-    // 1. Bold Royal-Blue Steel Support Trusses & Cross-Braces underneath track
-    addElevatedSupportPiers(group, track, 0, '#1d5fb8', 11, trackGeo, trackMat);
+    // === LOS SANTOS DOWNTOWN GP (Real-Life GTA V Multi-Intersection + Flying Stunt Cars!) ===
+    // 1. Royal-Blue & Concrete Freeway Viaduct Piers on elevated sections
+    addElevatedSupportPiers(group, track, 0, '#1d5fb8', 10, trackGeo, trackMat);
 
-    // 2. Iconic Red-and-White Striped Overhead Stunt Tunnel Arch (s = 0.14..0.24)
+    // 2. 7 Realistic GTA V 4-Way Urban Intersections (Zebra Crosswalks + Cantilever Traffic Signals!)
+    addUrbanIntersections(
+      group,
+      track,
+      [0.03, 0.08, 0.15, 0.34, 0.80, 0.88, 0.95],
+      false,
+      trackGeo,
+      trackMat,
+      textures,
+    );
+
+    // 3. Flying Stunt Cars Launching From One End to the Other & Across Intersections!
+    addFlyingStuntCars(group, track, cx, cz, trackGeo, trackMat, animators);
+
+    // 4. Downtown Los Santos Street-Side Glass Office Blocks & Mid-Rise Towers (right along the boulevards!)
+    const winTex = createBuildingWindowTexture(false);
+    if (winTex) textures.push(winTex);
+    const towerMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        ...(winTex ? { map: winTex } : {}),
+        color: '#dce6f2',
+        roughness: 0.42,
+        metalness: 0.38,
+      }),
+    );
+    const bGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
+    const urbanBlocks: Array<{ x: number; z: number; w: number; h: number; d: number; yaw: number }> = [];
+    for (let i = 0; i < track.samples.length; i += 14) {
+      const s = track.samples[i];
+      for (const side of [-1, 1]) {
+        const dist = s.width * 0.5 + 34 + rand(i * 7 + side) * 48;
+        const bx = s.x + s.rx * side * dist;
+        const bz = s.z + s.rz * side * dist;
+        if (!isClearOfOtherTrackSegments(track, i, bx, bz, 26)) continue;
+        const check = projectToTrack(track, bx, bz);
+        if (Math.sqrt(check.distSq) < check.halfWidth + 26) continue;
+        urbanBlocks.push({
+          x: bx,
+          z: bz,
+          w: 22 + rand(i * 3 + side) * 20,
+          h: 36 + rand(i * 11 + side) * 95,
+          d: 22 + rand(i * 5 + side) * 20,
+          yaw: Math.atan2(s.tx, s.tz),
+        });
+      }
+    }
+    if (urbanBlocks.length > 0) {
+      const dummy = new THREE.Object3D();
+      const inst = new THREE.InstancedMesh(bGeo, towerMat, urbanBlocks.length);
+      urbanBlocks.forEach((b, k) => {
+        dummy.position.set(b.x, b.h * 0.5, b.z);
+        dummy.scale.set(b.w, b.h, b.d);
+        dummy.rotation.set(0, b.yaw, 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(k, dummy.matrix);
+      });
+      group.add(inst);
+    }
+
+    // 5. Iconic Red-and-White Striped Overhead Stunt Tunnel Arch on elevated freeway bend
     const tunnelStripeTex = createDiagonalStripeTexture('#dc2626', '#f8fafc');
     if (tunnelStripeTex) {
       tunnelStripeTex.repeat.set(6, 2);
@@ -1370,7 +1833,7 @@ function addWorldScenery(
     const blueRingMat = trackMat(
       new THREE.MeshStandardMaterial({ color: '#1d5fb8', roughness: 0.4, metalness: 0.4 }),
     );
-    for (let i = 78; i <= 126; i += 6) {
+    for (let i = 290; i <= 332; i += 6) {
       const s = track.samples[i % track.samples.length];
       const ag = new THREE.Group();
       ag.position.set(s.x, s.y, s.z);
@@ -1481,8 +1944,9 @@ function addWorldScenery(
     addCitySkyline(group, cx, cz, 0, 440, 180, 44, false, -0.5, 2.2, trackGeo, trackMat, textures);
   } else if (mapDef.theme === 'ocean-stunt') {
     // === PACIFIC OCEAN STUNT (GTA 5 / race3.png) ===
-    // 1. Clean concrete ocean piers (skipping under-bridge zone!)
+    // 1. Clean concrete ocean piers + Flying Ocean Stunt Cars!
     addElevatedSupportPiers(group, track, -4, '#cbd5e1', 12, trackGeo, trackMat);
+    addFlyingStuntCars(group, track, cx, cz, trackGeo, trackMat, animators);
 
     // 2. Sleek Blue-White Stunt Speed Rings along key ocean straights & upper bridge
     const ringBlue = trackMat(
@@ -1559,8 +2023,10 @@ function addWorldScenery(
     }
   } else if (mapDef.theme === 'pier') {
     // === DEL PERRO PIER CIRCUIT (GTA 5 / race4.png) ===
-    // 1. Sunlit concrete pier pilings into the turquoise ocean
+    // 1. Sunlit concrete pier pilings + Beachfront Intersections + Flying Cars!
     addElevatedSupportPiers(group, track, -4, '#cbd2da', 10, trackGeo, trackMat);
+    addUrbanIntersections(group, track, [0.05, 0.38, 0.54, 0.85, 0.94], false, trackGeo, trackMat, textures);
+    addFlyingStuntCars(group, track, cx, cz, trackGeo, trackMat, animators);
 
     // 2. Golden Sandy Beach on inland (+X) side extending right next to the boardwalk straight
     const sandMat = trackMat(new THREE.MeshLambertMaterial({ color: '#ebd3a7' }));

@@ -26,7 +26,8 @@ export const BOOST_DURATIONS = {
   n2oUpgradeWindow: 0.55,
   cwExtendWindow: 0.65,
   recentMtGrace: 0.5,
-  n2oChainThreshold: 0.5,
+  n2oCooldown: 1.25,
+  n2oSpamPenalty: 0.45,
 } as const;
 
 export interface PhysicsEvents {
@@ -34,6 +35,7 @@ export interface PhysicsEvents {
   wallHitPoint: { x: number; z: number } | null;
   triggeredBoost: BoostDisplayTier;
   driftJustExited: boolean;
+  nitroBlockedByCooldown: boolean;
 }
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -92,6 +94,7 @@ export function createInitialPhysicsState(spawn: {
     nitroCharge: 0,
     nitroTanks: 0,
     nitroRemaining: 0,
+    nitroCooldown: 0,
     nitroTier: 'NONE',
     nitroUpgradeWindow: 0,
     miniTurboCharges: 0,
@@ -188,6 +191,7 @@ export function stepCarPhysics(
     wallHitPoint: null,
     triggeredBoost: 'none',
     driftJustExited: false,
+    nitroBlockedByCooldown: false,
   };
 
   const driftSensFactor = 1 + clamp(tuning.driftSensitivity, -1, 1) * 0.18;
@@ -213,28 +217,35 @@ export function stepCarPhysics(
     if (state.nitroRemaining === 0) {
       state.nitroTier = 'NONE';
       state.nitroUpgradeWindow = 0;
+      state.nitroCooldown = Math.max(state.nitroCooldown, BOOST_DURATIONS.n2oCooldown);
     }
   } else {
     state.nitroTier = 'NONE';
     state.nitroUpgradeWindow = 0;
+    state.nitroCooldown = Math.max(0, state.nitroCooldown - dt);
   }
 
-  // 2. Layered N2O + Mini-Turbo + CW / CWW activation
-  if (
-    input.nitroPressed &&
-    state.nitroTanks >= 1 &&
-    state.nitroRemaining <= BOOST_DURATIONS.n2oChainThreshold
-  ) {
-    state.nitroTanks -= 1;
-    state.nitroRemaining = BOOST_DURATIONS.n2o;
-    if (state.recentMiniTurboTimer > 0) {
-      state.nitroTier = 'CW';
-      state.nitroUpgradeWindow = BOOST_DURATIONS.cwExtendWindow;
-      events.triggeredBoost = 'cw';
+  // 2. Layered N2O + Mini-Turbo + CW / CWW activation with anti-spam Space cooldown
+  if (input.nitroPressed) {
+    if (state.nitroTanks >= 1 && state.nitroRemaining <= 0 && state.nitroCooldown <= 0) {
+      state.nitroTanks -= 1;
+      state.nitroRemaining = BOOST_DURATIONS.n2o;
+      if (state.recentMiniTurboTimer > 0) {
+        state.nitroTier = 'CW';
+        state.nitroUpgradeWindow = BOOST_DURATIONS.cwExtendWindow;
+        events.triggeredBoost = 'cw';
+      } else {
+        state.nitroTier = 'N2O';
+        state.nitroUpgradeWindow = BOOST_DURATIONS.n2oUpgradeWindow;
+        events.triggeredBoost = 'n2o';
+      }
     } else {
-      state.nitroTier = 'N2O';
-      state.nitroUpgradeWindow = BOOST_DURATIONS.n2oUpgradeWindow;
-      events.triggeredBoost = 'n2o';
+      // Anti-spam lockout: mashing Space while active, on cooldown, or empty resets a 0.45s lockout
+      const hadActiveOrCooldown = state.nitroRemaining > 0 || state.nitroCooldown > 0;
+      state.nitroCooldown = Math.max(state.nitroCooldown, BOOST_DURATIONS.n2oSpamPenalty);
+      if (hadActiveOrCooldown && state.nitroTanks >= 1) {
+        events.nitroBlockedByCooldown = true;
+      }
     }
   }
 

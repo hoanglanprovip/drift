@@ -198,7 +198,7 @@ describe('driftPhysics', () => {
     expect(getActiveSpeedCap(state)).toBeCloseTo(SPEED_CAPS.miniTurbo, 2);
   });
 
-  it('locks out accidental Space double-tap while nitroRemaining > 0.50s and chains tank 2 when <= 0.50s', () => {
+  it('prevents Space-bar spamming via full-burn + 1.25s cooldown and extends 0.45s lockout on premature mashing', () => {
     const state = createInitialPhysicsState({ x: 0, y: 0, z: 0, heading: 0 });
     state.speed = 58;
     state.nitroTanks = 2;
@@ -214,26 +214,44 @@ describe('driftPhysics', () => {
     expect(state.nitroRemaining).toBeGreaterThan(2.95);
     expect(getActiveSpeedCap(state)).toBeCloseTo(SPEED_CAPS.n2o, 2);
 
-    // Immediate double-tap must NOT consume tank 2
-    const accidental = stepCarPhysics(
+    // Mashing Space mid-burn must NOT consume tank 2 and flags nitroBlockedByCooldown
+    const midBurnSpam = stepCarPhysics(
       state,
       makeInput({ nitroPressed: true }),
       NEUTRAL_TUNING,
       openArenaProject,
     );
-    expect(accidental.triggeredBoost).toBe('none');
+    expect(midBurnSpam.triggeredBoost).toBe('none');
+    expect(midBurnSpam.nitroBlockedByCooldown).toBe(true);
     expect(state.nitroTanks).toBe(1);
 
-    // Advance 2.60s -> nitroRemaining ~ 0.38s (<= 0.50s) -> Space chains tank 2!
-    stepMany(state, 156, () => makeInput({ throttle: true }));
-    expect(state.nitroRemaining).toBeLessThanOrEqual(0.5);
-    const chained = stepCarPhysics(
+    // Let full 3.0s burn finish (180 steps) -> enters 1.25s post-burn cooldown
+    stepMany(state, 180, () => makeInput({ throttle: true }));
+    expect(state.nitroRemaining).toBe(0);
+    expect(state.nitroCooldown).toBeGreaterThan(1.1);
+
+    // Spamming Space near end of cooldown (after 1.0s = 60 steps, ~0.25s left) resets lockout to >= 0.45s!
+    stepMany(state, 60, () => makeInput({ throttle: true }));
+    const cooldownSpam = stepCarPhysics(
       state,
       makeInput({ nitroPressed: true }),
       NEUTRAL_TUNING,
       openArenaProject,
     );
-    expect(chained.triggeredBoost).toBe('n2o');
+    expect(cooldownSpam.triggeredBoost).toBe('none');
+    expect(cooldownSpam.nitroBlockedByCooldown).toBe(true);
+    expect(state.nitroCooldown).toBeGreaterThanOrEqual(0.44);
+
+    // Pause mashing for 0.50s (30 steps) so cooldown reaches 0, then single Space press cleanly fires tank 2!
+    stepMany(state, 30, () => makeInput({ throttle: true }));
+    expect(state.nitroCooldown).toBe(0);
+    const cleanSecond = stepCarPhysics(
+      state,
+      makeInput({ nitroPressed: true }),
+      NEUTRAL_TUNING,
+      openArenaProject,
+    );
+    expect(cleanSecond.triggeredBoost).toBe('n2o');
     expect(state.nitroTanks).toBe(0);
     expect(state.nitroRemaining).toBeGreaterThan(2.95);
   });

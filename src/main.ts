@@ -34,8 +34,12 @@ class JdmDriftRushApp {
 
   // Bright Japanese Architectural Daylight Showroom Garage
   private readonly garageScene = new THREE.Scene();
+  private readonly orthoCamera = new THREE.OrthographicCamera(-3, 3, 2, -2, 0.1, 40);
+  private garageGridHelper: THREE.GridHelper | null = null;
+  private garageTurntableMeshes: THREE.Object3D[] = [];
   private garageCar: BuiltJdmCar | null = null;
   private garageTime = 0;
+  private garageQuadGrid = true;
 
   // Live 3D Aerial Showcase Backdrop for Map Select
   private readonly previewScene = new THREE.Scene();
@@ -166,6 +170,13 @@ class JdmDriftRushApp {
     seamRing.rotation.x = -Math.PI / 2;
     seamRing.position.y = 0.004;
     this.garageScene.add(seamRing);
+    this.garageTurntableMeshes.push(turntable, seamRing);
+
+    // Calibrated metric 3D CAD reference grid for 4-edge orthographic blueprint inspection
+    const cadGrid = new THREE.GridHelper(12, 24, 0xd9232e, 0x677082);
+    cadGrid.position.y = 0.006;
+    this.garageScene.add(cadGrid);
+    this.garageGridHelper = cadGrid;
 
     // Overhead softbox studio light panels
     const panelGeo = new THREE.PlaneGeometry(5.8, 1.15);
@@ -336,6 +347,11 @@ class JdmDriftRushApp {
       selectedCarId: this.selectedCarId,
       customization: custom,
       activeTab: this.garageTab,
+      quadGridMode: this.garageQuadGrid,
+      onToggleQuadGrid: () => {
+        this.garageQuadGrid = !this.garageQuadGrid;
+        this.paintGarageUi();
+      },
       onTabChange: (tab) => {
         this.garageTab = tab;
         this.paintGarageUi();
@@ -505,6 +521,7 @@ class JdmDriftRushApp {
       // Smooth low-altitude cinematic flyover glide along the selected 3D Japanese map!
       const dt = Math.min(rawDt, 0.05);
       this.previewFlyTime += dt;
+      this.previewTrackScene.update(this.previewFlyTime);
       const track = this.tracks[this.selectedMapId];
       const n = track.samples.length;
       const idx = Math.floor((this.previewFlyTime * 9) % n);
@@ -525,17 +542,101 @@ class JdmDriftRushApp {
       if (this.garageCar) {
         this.garageCar.update({
           wheelSpinRad: 0,
-          steerRad: Math.sin(this.garageTime * 0.7) * 0.22,
+          steerRad: this.garageQuadGrid ? 0 : Math.sin(this.garageTime * 0.7) * 0.22,
           braking: false,
           boostTier: 'none',
           timeSec: this.garageTime,
         });
       }
-      this.renderer.render(this.garageScene, this.camera);
+      this.renderGarageShowroom();
     }
 
     requestAnimationFrame(this.tick);
   };
+
+  private renderGarageShowroom(): void {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    if (this.garageGridHelper) this.garageGridHelper.visible = this.garageQuadGrid;
+    for (const m of this.garageTurntableMeshes) m.visible = !this.garageQuadGrid;
+
+    if (!this.garageQuadGrid) {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, W, H);
+      this.camera.aspect = W / Math.max(1, H);
+      this.camera.updateProjectionMatrix();
+      this.renderer.render(this.garageScene, this.camera);
+      return;
+    }
+
+    // 1. Clear full studio canvas with neutral CAD backdrop
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, W, H);
+    this.renderer.setClearColor(0x252932, 1);
+    this.renderer.clear();
+
+    // 2. Match exact center grid cell (.cad-quad-overlay) between left (268px) & right (332px) UI columns
+    const overlayEl = this.uiRoot.querySelector<HTMLElement>('.cad-quad-overlay');
+    const rect = overlayEl?.getBoundingClientRect();
+    const stageLeft = rect ? Math.round(rect.left) : 308;
+    const stageTop = rect ? Math.round(rect.top) : 72;
+    const stageW = rect ? Math.max(240, Math.round(rect.width)) : Math.max(240, W - 680);
+    const stageH = rect ? Math.max(200, Math.round(rect.height)) : Math.max(200, H - 140);
+
+    const halfW = Math.floor(stageW / 2);
+    const halfH = Math.floor(stageH / 2);
+    // WebGL viewport Y is measured from bottom of canvas
+    const bottomRowY = H - (stageTop + stageH);
+    const topRowY = bottomRowY + halfH;
+
+    this.renderer.setScissorTest(true);
+
+    const renderOrthoQuadrant = (
+      vx: number,
+      vy: number,
+      vw: number,
+      vh: number,
+      camPos: [number, number, number],
+      lookY: number,
+      spanWidth: number,
+    ) => {
+      const aspect = vw / Math.max(1, vh);
+      const halfSpanW = spanWidth * 0.5;
+      const halfSpanH = halfSpanW / aspect;
+      this.orthoCamera.left = -halfSpanW;
+      this.orthoCamera.right = halfSpanW;
+      this.orthoCamera.top = halfSpanH;
+      this.orthoCamera.bottom = -halfSpanH;
+      this.orthoCamera.updateProjectionMatrix();
+      this.orthoCamera.position.set(camPos[0], camPos[1], camPos[2]);
+      this.orthoCamera.lookAt(0, lookY, 0);
+
+      this.renderer.setViewport(vx, vy, vw, vh);
+      this.renderer.setScissor(vx, vy, vw, vh);
+      this.renderer.render(this.garageScene, this.orthoCamera);
+    };
+
+    // Top-Left: FRONT edge (+Z looking toward 0)
+    renderOrthoQuadrant(stageLeft, topRowY, halfW, halfH, [0, 0.62, 8.5], 0.58, 3.05);
+    // Top-Right: SIDE edge (+X looking toward 0 -> nose points left like reference blueprint!)
+    renderOrthoQuadrant(stageLeft + halfW, topRowY, stageW - halfW, halfH, [8.5, 0.62, 0], 0.58, 5.45);
+    // Bottom-Left: REAR edge (-Z looking toward 0)
+    renderOrthoQuadrant(stageLeft, bottomRowY, halfW, halfH, [0, 0.62, -8.5], 0.58, 3.05);
+
+    // Bottom-Right: Interactive 3D Perspective Orbit
+    const pW = stageW - halfW;
+    const pH = stageH - halfH;
+    this.camera.aspect = pW / Math.max(1, pH);
+    this.camera.updateProjectionMatrix();
+    this.renderer.setViewport(stageLeft + halfW, bottomRowY, pW, pH);
+    this.renderer.setScissor(stageLeft + halfW, bottomRowY, pW, pH);
+    this.renderer.render(this.garageScene, this.camera);
+
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, W, H);
+    this.camera.aspect = W / Math.max(1, H);
+    this.camera.updateProjectionMatrix();
+  }
 }
 
 new JdmDriftRushApp();

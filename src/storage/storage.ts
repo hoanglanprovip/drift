@@ -95,7 +95,7 @@ function sanitizeCustomization(
 function createEmptyData(): PersistedData {
   return {
     version: 1,
-    selectedMapId: 'night-city',
+    selectedMapId: 'ls-speedway',
     selectedCarId: 'valkyrie-x',
     records: {},
     ghosts: {},

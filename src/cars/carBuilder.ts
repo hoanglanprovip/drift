@@ -203,7 +203,7 @@ function catmull1D(p0: number, p1: number, p2: number, p3: number, t: number): n
   );
 }
 
-function interpolateStations(stations: ReadonlyArray<BodyStation>, subdivisions = 4): BodyStation[] {
+function interpolateStations(stations: ReadonlyArray<BodyStation>, subdivisions = 8): BodyStation[] {
   const n = stations.length;
   const result: BodyStation[] = [];
   for (let i = 0; i < n - 1; i++) {
@@ -672,15 +672,27 @@ function buildGlbCar(
     : trackMat(new THREE.MeshStandardMaterial({ color: '#14171f', roughness: 0.5, metalness: 0.28, side: THREE.DoubleSide }));
   const caliperMat = isGhost
     ? ghostMat!
-    : trackMat(new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.26, metalness: 0.45, side: THREE.DoubleSide }));
+    : trackMat(new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.24, metalness: 0.45, side: THREE.DoubleSide }));
+  const accentRedMat = isGhost
+    ? ghostMat!
+    : trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#e11d48',
+          emissive: '#9f1239',
+          emissiveIntensity: 0.38,
+          roughness: 0.22,
+          metalness: 0.35,
+          side: THREE.DoubleSide,
+        }),
+      );
   const headlightMat = isGhost
     ? ghostMat!
     : trackMat(
         new THREE.MeshStandardMaterial({
-          color: '#ecfeff',
-          emissive: '#7ef2ff',
-          emissiveIntensity: 2.2,
-          roughness: 0.08,
+          color: '#ffffff',
+          emissive: '#dbeafe',
+          emissiveIntensity: 2.5,
+          roughness: 0.06,
           side: THREE.DoubleSide,
         }),
       );
@@ -690,8 +702,8 @@ function buildGlbCar(
         new THREE.MeshStandardMaterial({
           color: '#ef4444',
           emissive: '#dc2626',
-          emissiveIntensity: 1.9,
-          roughness: 0.14,
+          emissiveIntensity: 2.1,
+          roughness: 0.12,
           side: THREE.DoubleSide,
         }),
       );
@@ -699,6 +711,7 @@ function buildGlbCar(
   const slotMaterials: Record<string, THREE.Material> = {
     paint_primary: paintPrimaryMat,
     paint_secondary: paintSecondaryMat,
+    accent_red: accentRedMat,
     glass: glassMat,
     headlight: headlightMat,
     taillight: taillightMat,

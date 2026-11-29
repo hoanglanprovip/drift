@@ -82,6 +82,7 @@ export interface CarPhysicsState {
   nitroCharge: number;
   nitroTanks: number;
   nitroRemaining: number;
+  nitroCooldown: number;
   nitroTier: NitroTier;
   nitroUpgradeWindow: number;
   miniTurboCharges: number;
@@ -162,6 +163,8 @@ export interface RaceTelemetry {
   isDrifting: boolean;
   nitroTanks: number;
   nitroCharge: number;
+  nitroRemainingSec: number;
+  nitroCooldownSec: number;
   activeBoost: BoostDisplayTier;
   miniTurboReady: boolean;
   miniTurboCharges: number;
